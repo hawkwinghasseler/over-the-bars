@@ -1,6 +1,6 @@
 import { type Body, CircleShape, type Fixture, PolygonShape, RevoluteJoint, type Shape, WheelJoint, type World } from 'planck';
 import { type BodyPlan, reachFor } from './bodyplan';
-import { type Controls, HIT, type Posture, type RiderSpec } from './types';
+import { type Controls, HIT, type Legs, type Posture, type RiderSpec } from './types';
 import { add, ART, clamp, DEG, mix, type P, rot, wrap } from './units';
 import { box, setMass, springJoint, type Vehicle } from './vehicle';
 
@@ -11,10 +11,12 @@ const MASS: Record<string, number> = { torso: 38, head: 5.5, thigh: 8, shin: 4.5
 const ARMS = [[3, 4], [7, 8]] as const;
 /** How far each joint can turn, in degrees, measured from its parent. */
 const RANGE: Record<string, [number, number]> = { neck: [-40, 45], hip: [-215, -35], knee: [-150, 2], shoulder: [-235, 20], elbow: [-2, 150] };
-/** The legs as a spring (N/m, N s/m). `sag` is how far the rider's weight settles it, `travel` how far it folds before going stiff. */
-const LEGS = { spring: 13000, damping: 1500, sag: 0.045, travel: 0.13 };
-/** Seconds pushing off, seconds tucked, how fast the legs straighten in art units a second, and how much stiffer they are while pushing. */
-const HOP = { push: 0.16, tuck: 0.45, speed: 3000, stiff: 3 };
+/** Legs of a seated rider, and the weight (N) they carry at rest. */
+const SEATED: Legs = { spring: 13000, give: 1500, brace: Infinity, rise: 1500, travel: 0.13, fold: 0 }, WEIGHT = 585;
+/** Seconds pushing off, seconds tucked, how fast the legs straighten in art units a second, and their stiffness (N/m) while pushing. */
+const HOP = { push: 0.16, tuck: 0.45, speed: 3000, stiff: 39000 };
+/** How far above standing the hips rise to meet a landing, in art units. */
+const REACH = 40;
 /** Ankle as seen from the pedal under the ball of the foot, and how the foot is held on it. */
 const ANKLE: P = [-78, 105], TOE_DOWN = -12 * DEG;
 
@@ -66,10 +68,14 @@ export class Rider {
   private crouch = 0;
   private hopping = 0;
   private hipShift = 0;
+  private legs: Legs;
+  /** Metres the knees are folded beyond standing. */
+  private folded = 0;
   private pull = { hands: 0, seat: 0 };
   private clear = new Set<Fixture>();
 
   constructor(private world: World, readonly spec: RiderSpec, readonly plan: BodyPlan, private vehicle: Vehicle) {
+    this.legs = vehicle.spec.legs ?? SEATED;
     const v = vehicle, o = v.chassis.getPosition(), pose = postureAt(v.spec.posture, 0), torso = 90 * DEG - pose.lean * DEG;
     const shoulder = add(pose.hip, rot(plan.shoulder, torso)), neck = add(pose.hip, rot(plan.neck, torso));
     const make = (name: Limb, at: P, angle: number, shapes: Shape[]) => {
@@ -120,14 +126,20 @@ export class Rider {
     this.lean += clamp(c.lean - this.lean, -5 * dt, 5 * dt);
     const p = postureAt(this.vehicle.spec.posture, this.lean);
     if (!this.vehicle.spec.grip) this.balance(c);
-    Rider.move(this.seat, [p.hip[0], this.hipHeight(p.hip, c, dt) + LEGS.sag * ART]);
+    // Folding up is a squat: the hips go back as the chest comes forward, which keeps the weight over the feet.
+    const squat = this.hopping > 0 ? 0 : clamp(this.folded / this.legs.travel, 0, 1);
+    Rider.move(this.seat, [p.hip[0] - squat * this.legs.fold * 2.3, this.hipHeight(p.hip, c, dt) + (WEIGHT / (this.hopping > 0 ? SEATED : this.legs).spring) * ART]);
     // Pushing off compresses the same spring as a landing, so the stiffening for landings has to stay out of it.
-    const pushing = this.hopping > HOP.tuck, squash = this.hopping > HOP.tuck - 0.1 ? 0 : Math.max(0, -this.seat.getJointTranslation() - LEGS.sag - LEGS.travel) / 0.03;
-    springJoint(this.seat, LEGS.spring * (pushing ? HOP.stiff : 1 + squash * squash), LEGS.damping);
+    const pushing = this.hopping > HOP.tuck, { legs } = this, folded = -this.seat.getJointTranslation() - WEIGHT / (this.hopping > 0 ? SEATED : legs).spring;
+    const closing = (folded - this.folded) / dt, squash = this.hopping > HOP.tuck - 0.1 ? 0 : Math.max(0, folded - legs.travel) / 0.03;
+    this.folded = folded;
+    if (pushing) springJoint(this.seat, HOP.stiff, SEATED.give);
+    else if (this.hopping > 0) springJoint(this.seat, SEATED.spring, SEATED.give); // tucking pulls the vehicle up after the rider
+    else springJoint(this.seat, legs.spring * (1 + squash * squash), closing > 0 ? Math.min(legs.give, legs.brace / closing) : legs.rise);
     footholds(this.vehicle).forEach((f, i) => Rider.move(this.feet[i], f));
     const { push } = this.vehicle;
     if (push) { const a = this.vehicle.chassis.getAngle(); this.body.torso.applyForce({ x: Math.cos(a) * push, y: Math.sin(a) * push }, this.body.torso.getPosition(), true); }
-    const want = 90 * DEG - p.lean * DEG, now = this.body.torso.getAngle() - this.vehicle.chassis.getAngle();
+    const want = (90 - p.lean - legs.fold * squat) * DEG, now = this.body.torso.getAngle() - this.vehicle.chassis.getAngle();
     this.seat.setMotorSpeed(clamp(wrap(want - now) * 18, -9, 9));
   }
 
@@ -170,6 +182,9 @@ export class Rider {
         if (this.hopping > HOP.tuck) { want = hop.extend; rate = HOP.speed; } else { want = -hop.crouch * 0.85; rate = 2000; }
       }
     }
+    // Coming down, a standing rider reaches for the ground, to have the whole leg to fold.
+    const { chassis, wheels } = this.vehicle;
+    if (this.vehicle.spec.legs && !c.hop && chassis.getLinearVelocity().y < -1.4 && !wheels.some((w) => this.vehicle.onGround(w))) { want = REACH; rate = 2000; this.hopping = 0; }
     this.hipShift += clamp(want - this.hipShift, -rate * dt, rate * dt);
     return hip[1] + this.hipShift;
   }

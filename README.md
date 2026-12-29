@@ -35,5 +35,5 @@ The rider is a ragdoll the whole time. Riding is a few extra joints: a sprung se
 ## Adding things
 
 - **A course:** add a file to `src/data/levels`. It is a list of pieces laid end to end; `src/sim/level.ts` lists them all.
-- **A vehicle:** add it to `src/data/vehicles.json`, draw it in `art/vehicles.py`, give it bones in `art/rigs.py`, and add it to `art/build.sh`. Every rider can ride it straight away. In the data, `feet` is `pedals`, `pegs` or `deck`; `grip: null` means no handlebars, so the arms balance instead; `engine.kick` makes it foot-powered; `hop` lets it jump.
+- **A vehicle:** add it to `src/data/vehicles.json`, draw it in `art/vehicles.py`, give it bones in `art/rigs.py`, and add it to `art/build.sh`. Every rider can ride it straight away. In the data, `feet` is `pedals`, `pegs` or `deck`; `grip: null` means no handlebars, so the arms balance instead; `engine.kick` makes it foot-powered; `hop` lets it jump; `legs` sets how a standing rider's knees soak up landings (`npx vite-node test/drop.ts` measures it).
 - **A rider:** a new look over the same body is an entry in `LOOKS` in `art/rider.py`. A new body needs its own side-view drawing and cut lines. The physics reads limb lengths from the rig.

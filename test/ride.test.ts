@@ -70,6 +70,15 @@ describe.each(vehicles.filter((v) => VEHICLES[v].hop))('hopping on the %s', (veh
     expect(height(true)).toBeCloseTo(height(false), 1);
   });
 });
+it.each(vehicles.filter((v) => VEHICLES[v].legs))('standing on the %s, the knees soak up a 3 m drop', (vehicle) => {
+  const g = play(flat, 'casual', vehicle), hip = () => g.vehicle.chassis.getLocalPoint(g.rider.body.torso.getPosition()).y;
+  for (let i = 0; i < seconds(2); i++) g.step(REST);
+  const standing = hip(); let low = standing, pull = 0;
+  for (let b = g.world.getBodyList(); b; b = b.getNext()) if (b.isDynamic()) { const p = b.getPosition(); b.setTransform({ x: p.x, y: p.y + 3 }, b.getAngle()); b.setAwake(true); }
+  for (let i = 0; i < seconds(3); i++) { g.step(REST); low = Math.min(low, hip()); pull = Math.max(pull, g.rider.strain.seat); }
+  expect(g.rider.riding).toBe(true); expect(standing - low).toBeGreaterThan(0.2); expect(pull).toBeLessThan(4500); // stiff legs took 5500 N
+  expect(Math.abs(hip() - standing)).toBeLessThan(0.03);
+});
 it.each(['skateboard', 'kickscooter'] as const)('the %s is only pushed while the foot is on the ground', (vehicle) => {
   const g = play(flat, 'casual', vehicle); let pushes = 0;
   for (let i = 0; i < seconds(3); i++) { g.step({ ...REST, throttle: 1 }); if (g.vehicle.push > 0) { pushes++; expect(g.vehicle.stroke).toBeLessThan(0.51); } }
