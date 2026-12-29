@@ -13,7 +13,7 @@ A side-on physics game in the spirit of Happy Wheels and the old Trials games. P
 |---|---|---|
 | Weight up / down | W / S | Left or right stick, up / down |
 | Weight back / forward | A / D | Left stick, left / right |
-| Power | Shift or Space | Right trigger |
+| Power | Shift, Space or Alt | Right trigger |
 | Brake | Ctrl | Left trigger |
 | Bail out | E | B |
 | Try again from the last checkpoint | R | Y |
@@ -23,16 +23,20 @@ The arrow keys do the same as WASD. The bottom of the screen says what each inpu
 
 - **Skateboard, kick scooter and office chair:** one press is one kick. On a key, hold it longer for a harder kick; on a trigger, pull it further.
 - **Boards:** crouch and let go, and the rider jumps alone while the board rolls on underneath. Lean back as you let go and the board comes along.
-- **Pogo stick:** aim it in the air, crouch, and let go just as it lands to bounce higher.
-- **Unicycle:** pedal and lean to stay under yourself. Holding one key down is a fall.
-- **Shopping trolley:** the leaf blower is weak and always on. Power and brake swing it round.
+- **Pogo stick:** leaning turns it, and it keeps turning until you lean the other way. Crouch, and let go just as it lands to bounce higher.
+- **Unicycle:** pedalling pushes the wheel out from under you, so lean into it first. Nobody helps with the balance.
+- **Bikes:** the pedals freewheel. Faster than your legs can turn, pedalling adds nothing. On the penny-farthing they cannot freewheel, so the feet come off and there is no power, and little brake, until it slows down.
+- **Shopping trolley:** the leaf blower is weak and always on. Power and brake turn it, and it stays where you leave it.
+- **Bathtub, trolley and soapbox:** W and S set how you sit, and you stay like that.
 - **Office chair, bathtub and soapbox racer:** little or no power of their own. They need a hill.
 
-**Steam Deck.** In desktop mode Steam turns the sticks into mouse and key presses, so the page never sees them. Add the browser to Steam as a non-Steam game, give it a gamepad layout, and start it from there. The menu says whether a gamepad has been found and shows its readings.
+**Steam Deck.** In desktop mode Steam turns the sticks into mouse and key presses, so the page never sees them. Add the browser to Steam as a non-Steam game, give it a gamepad layout, and start it from there. The menu says whether a gamepad has been found and shows its readings. Without one, the shoulder buttons work as Ctrl and Alt: L1 brakes and R1 is power.
+
+Nothing rights a vehicle but the player. In the air it keeps the turn it had.
 
 Ctrl+W closes a browser tab, so ride in full screen (on by default), where Chrome and Edge let the game keep it. In a window the browser asks before closing.
 
-Not every vehicle can finish every course.
+Not every vehicle can finish every course. Most have a raised road that is quicker or safer, if you reach the jump fast enough; too slow and you ride underneath.
 
 ## How it works
 
@@ -46,12 +50,13 @@ The rider is a ragdoll the whole time. Riding is a few extra joints: a sprung se
 | `src/view` | Drawing. Rigby2D draws the rider and vehicle in the pose the physics gives. |
 | `art` | Scripts that make the figures. `npm run art` rebuilds `assets/`. |
 | `vendor/rigby2d` | Rigby2D's web runtime. |
+| `src/view/places.ts` | What each course looks like: skyline, buildings, what lies in the ground. |
 | `test` | `ride.test.ts` for the physics; `node test/browser.mjs` plays the real page in hidden Edge. |
 
 **Measurements.** Physics is in metres, kilograms and newtons. Positions on riders and vehicles are in art units: 800 to a metre, y up, measured from the vehicle's own origin.
 
 ## Adding things
 
-- **A course:** add a file to `src/data/levels`. It is a list of pieces laid end to end; `src/sim/level.ts` lists them all.
+- **A course:** add a file to `src/data/levels`. It is a list of pieces laid end to end; `src/sim/level.ts` lists them all. `route` adds a raised road made of the same pieces, and `place` picks the scenery. `npx vite-node test/courses.ts` shows how hard each stretch is for each vehicle, and whether it can be passed without touching anything.
 - **A vehicle:** add it to `src/data/vehicles.json`, draw it in `art/vehicles.py`, give it bones in `art/rigs.py`, and add it to `art/build.sh`. Give it a `rider` of its own; other adults can be swapped in. `src/sim/types.ts` explains every field. The ones that make a vehicle feel different: `engine` (motor, `kick`, `thrust`, `pogo`, `unicycle`), `hop` (can it jump, with or without the rider), `crew` (more riders), `closed` (only its own riders fit), `only` (a short list of who fits), `course` (the one to suggest). `does` is the hint text for each input. `grip: null` means no handlebars, so the arms balance instead; `legs` sets how a standing rider's knees soak up landings (`npx vite-node test/drop.ts` measures it).
 - **A rider:** add an entry to `PEOPLE` in `art/crew.py` (clothes, skin, hair, size), a head to one of the sheets in `art/src`, a line in `art/build.sh`, and the rider to `src/data/riders.json`. `bash art/build.sh gran pogo` rebuilds only those two. Long hair and capes are bone chains (`TAILS` in `art/people.py`) that swing in the game. The physics reads limb lengths from the rig.

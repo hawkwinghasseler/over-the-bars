@@ -23,6 +23,11 @@ export class Vehicle {
   readonly wheels: Wheel[];
   /** Pedal angle in radians; pegs ignore it. */
   crank = 0;
+  /** 0..1: how far the feet have left fixed pedals that turn too fast to follow. */
+  lifted = 0;
+  private lost = false;
+  /** How fast the legs turn the pedals, radians a second. */
+  private legs = 0;
   /** The kicking foot: where it is in its stroke (first half on the ground, second half swinging forward) and how far it has left the deck, 0..1. */
   stroke = 0;
   kicking = 0;
@@ -32,6 +37,8 @@ export class Vehicle {
   private pull = 0;
   /** Which way the jet pushes, in radians from straight ahead. */
   aim = 0;
+  /** The posture being held. */
+  private stance = 0;
   /** Newtons the ground is giving the kicking foot right now. The rider's body takes it. */
   push = 0;
   /** 0..1, for the engine note and pedalling. */
@@ -106,39 +113,56 @@ export class Vehicle {
     }
   }
 
+  /** Turns what the player presses into where the rider is, for vehicles on which a posture stays until it is changed. */
+  settle(c: Controls, dt: number): Controls {
+    if (!this.spec.holds) return c;
+    this.stance = clamp(this.stance + c.stance * 2.5 * dt, -1, 1);
+    return { ...c, stance: this.stance };
+  }
+
   onGround(wheel: Wheel) {
     for (let c = wheel.body.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && ![c.contact.getFixtureA(), c.contact.getFixtureB()].some((f) => f.getFilterCategoryBits() === HIT.rider)) return true;
     return false;
   }
 
   step(c: Controls, dt: number) {
-    const { engine, brake, leanTorque, steady } = this.spec;
-    const braking = engine.thrust && !this.parked ? 0 : c.brake, reversing = braking > 0 && c.throttle === 0 && this.speed < 0.6;
+    const { engine, brake, leanTorque } = this.spec;
+    const { feet } = this.spec, pedals = feet.kind === 'pedals' ? feet : null, fastest = pedals ? (pedals.cadence * 2 * Math.PI) / 60 : 0;
+    if (pedals?.off) {
+      const turning = Math.abs(this.wheels.find((w) => w.spec.drive)!.joint.getJointSpeed()) / pedals.gear;
+      this.lost = turning > fastest * (this.lost ? 0.8 : 1); this.lifted = clamp(this.lifted + (this.lost ? 6 : -4) * dt, 0, 1);
+      if (this.lifted) c = { ...c, throttle: 0, brake: c.brake * 0.33 };
+    }
     this.effort = 0; this.ready ||= !!(c.throttle || c.brake || c.lean || c.stance);
+    const braking = engine.thrust && !this.parked ? 0 : c.brake, reversing = braking > 0 && c.throttle === 0 && this.speed < 0.6;
     for (const w of this.wheels) {
       this.suspend(w);
       const spin = Math.abs(w.joint.getJointSpeed()), r = w.spec.radius / ART;
       let speed = 0, torque = engine.drag;
-      if (reversing) { if (w.spec.drive && !(this.spec.feet.kind === 'pedals' && this.spec.feet.fixed)) { speed = 2.5 / r; torque = engine.torque * 0.4; } else torque = brake * braking; }
+      if (reversing) { if (w.spec.drive && !pedals?.fixed) { speed = 2.5 / r; torque = engine.torque * 0.4; } else torque = brake * braking; }
       else if (braking > 0) torque = brake * braking;
-      else if (c.throttle > 0 && w.spec.drive) { const legs = this.spec.feet.kind === 'pedals' ? 1 + 0.35 * Math.max(0, c.stance) : 1; speed = -engine.topSpeed / r; torque = c.throttle * legs * Math.min(engine.torque, engine.power / Math.max(spin, 1)); this.effort = c.throttle; }
+      else if (pedals && w.spec.drive) {
+        // The clutch: the legs have to catch up with the wheel before they push it, and past their own top speed they only spin.
+        const wheel = Math.max(0, -w.joint.getJointSpeed()) / pedals.gear, caught = pedals.fixed || this.legs >= Math.min(wheel, fastest) - 0.3, room = clamp((fastest - wheel) / 3, 0, 1);
+        this.legs = c.throttle > 0 ? Math.min(this.legs + (12 + 38 * c.throttle) * dt, fastest * (0.5 + c.throttle / 2), Math.max(wheel, wheel < fastest ? wheel + 0.2 : fastest)) : Math.max(0, this.legs - 30 * dt);
+        if (c.throttle > 0) { this.effort = c.throttle * 0.6; if (caught && room) { speed = -fastest * pedals.gear; torque = c.throttle * room * (1 + 0.35 * Math.max(0, c.stance)) * Math.min(engine.torque, engine.power / Math.max(spin, 1)); this.effort = c.throttle; } }
+      } else if (c.throttle > 0 && w.spec.drive) { speed = -engine.topSpeed / r; torque = c.throttle * Math.min(engine.torque, engine.power / Math.max(spin, 1)); this.effort = c.throttle; }
       w.joint.setMotorSpeed(speed); w.joint.setMaxMotorTorque(torque);
     }
     this.kick(c, dt);
-    if (engine.thrust) { // always running, once someone has touched it
-      const { aim, at, force } = engine.thrust, want = (c.throttle * aim[0] + c.brake * aim[1]) * DEG;
-      if (!this.parked) this.aim += clamp(want - this.aim, -4 * dt, 4 * dt);
+    if (engine.thrust) { // always running, once someone has touched it, and it stays where it was pointed
+      const { aim, at, force, turn } = engine.thrust;
+      if (!this.parked) this.aim = clamp(this.aim + (c.throttle - c.brake) * turn * DEG * dt, aim[1] * DEG, aim[0] * DEG);
       const a = this.chassis.getAngle() + this.aim, f = this.ready && !this.parked ? force * clamp((engine.topSpeed - this.speed * Math.cos(this.aim)) / 2, 0, 1) : 0;
       this.chassis.applyForce({ x: Math.cos(a) * f, y: Math.sin(a) * f }, this.chassis.getWorldPoint(m(at)), true); this.effort = f ? 1 : 0;
     }
     if (this.empty) return;
-    if (steady && !engine.pogo && !c.lean && !this.wheels.some((w) => this.onGround(w))) this.level(0, steady);
     if (engine.unicycle) this.stayUp(c);
     if (engine.pogo) this.bounce(c, dt);
-    // The rider's shift of weight is simulated for real; this extra twist is what makes the pitch controllable in the air.
-    if (c.lean && !engine.pogo) this.chassis.applyTorque(-c.lean * leanTorque, true);
-    const feet = this.spec.feet, drive = this.wheels.find((w) => w.spec.drive);
-    if (feet.kind === 'pedals' && drive) { if (feet.fixed) this.crank = drive.body.getAngle() - this.chassis.getAngle(); else if (this.effort > 0) this.crank += clamp(drive.joint.getJointSpeed() / feet.gear, -13, 0) * dt; }
+    // The rider's shift of weight is simulated for real; this extra twist is what makes the pitch controllable in the air. Nothing else ever turns a vehicle.
+    if (c.lean) this.chassis.applyTorque(-c.lean * leanTorque, true);
+    const drive = this.wheels.find((w) => w.spec.drive); if (braking > 0) this.legs = 0;
+    if (pedals && drive) { if (pedals.fixed) this.crank = drive.body.getAngle() - this.chassis.getAngle(); else this.crank -= this.legs * dt; }
   }
 
   /** How far the whole load leans forward of the wheel (radians), and how fast that grows. */
@@ -147,25 +171,25 @@ export class Vehicle {
     return { angle: Math.atan2(l.x - o.x, l.y - o.y), rate: (l.vx - v.x) / h, mass: l.mass, h, speed: l.vx };
   }
 
-  /** A unicycle falls over unless the player keeps the wheel under the rider. A little of that is done for them. */
+  /** A unicycle falls over unless the player keeps the wheel under the rider: the pedals do what the player says and nothing more. */
   private stayUp(c: Controls) {
-    const [w] = this.wheels, { engine } = this.spec, t = this.tip(w), { assist, pedal } = engine.unicycle!, weight = t.mass * 9.8 * t.h, push = c.throttle - c.brake;
+    const [w] = this.wheels, { engine } = this.spec, t = this.tip(w), { pedal } = engine.unicycle!, weight = t.mass * 9.8 * t.h, push = c.throttle - c.brake;
     if (!this.onGround(w)) { w.joint.setMotorSpeed(0); w.joint.setMaxMotorTorque(4); return; }
-    const torque = this.ready ? weight * (assist * t.angle + 0.45 * t.rate) + push * pedal * clamp((engine.topSpeed - t.speed * Math.sign(push)) / 2, 0, 1) : weight * (2.6 * (t.angle + t.speed * 0.1) + 0.75 * t.rate);
+    const torque = this.ready ? push * pedal * clamp((engine.topSpeed - t.speed * Math.sign(push)) / 2, 0, 1) : weight * (2.6 * (t.angle + t.speed * 0.1) + 0.75 * t.rate);
     this.effort = Math.abs(push); w.joint.setMotorSpeed(torque > 0 ? -60 : 60); w.joint.setMaxMotorTorque(Math.min(engine.torque, Math.abs(torque)));
   }
 
-  /** Turns the vehicle towards an angle in the air with at most this much torque: the rider throwing their weight about. */
-  private level(angle: number, most: number) {
+  /** Holds the vehicle at an angle. Only for the wait before the player's first move. */
+  private level(angle: number, most = 1700) {
     this.chassis.applyTorque(clamp((angle - this.chassis.getAngle()) * most * 4 - this.chassis.getAngularVelocity() * most * 0.9, -most, most), true);
   }
 
   /**
-   * A pogo stick. In the air the player aims it; on the ground it goes wherever it was pointing. Left alone the bounce dies down to a
+   * A pogo stick. In the air the player turns it, and has to stop it turning; on the ground it goes wherever it was pointing. Left alone the bounce dies down to a
    * fidget. Crouching and springing up just as it lands adds height, and staying crouched kills the bounce.
    */
   private bounce(c: Controls, dt: number) {
-    const [w] = this.wheels, { engine, steady } = this.spec, { keep, push, idle, most, aim } = engine.pogo!, down = this.onGround(w), squeeze = Math.max(0, w.joint.getJointTranslation()), l = this.load();
+    const [w] = this.wheels, { engine } = this.spec, { keep, push, idle, most } = engine.pogo!, down = this.onGround(w), squeeze = Math.max(0, w.joint.getJointTranslation()), l = this.load();
     this.pushed += dt; if (this.armed) { this.dip = Math.min(this.dip, c.stance); if (c.stance > this.dip + 0.5) { this.pushed = 0; this.quality = this.dip < -0.5 ? 1 : 0.6; this.armed = false; this.dip = c.stance; } }
     else { this.dip = Math.max(this.dip, c.stance); if (c.stance < this.dip - 0.3) { this.armed = true; this.dip = c.stance; } }
     if (down && !this.wasDown) this.fall = Math.max(0, -l.vy); this.wasDown = down;
@@ -183,7 +207,7 @@ export class Vehicle {
       this.chassis.applyForce(f, w.body.getPosition(), true); w.body.applyForce({ x: -f.x, y: -f.y }, w.body.getPosition(), true);
     }
     w.joint.setMotorSpeed(0); w.joint.setMaxMotorTorque(400);
-    if (!down) this.level(this.ready ? -c.lean * aim * DEG : this.chassis.getAngle() + Math.atan2(l.x - w.body.getPosition().x, l.y - w.body.getPosition().y) + l.vx * 0.2, steady!);
+    if (!down && !this.ready) this.level(this.chassis.getAngle() + Math.atan2(l.x - w.body.getPosition().x, l.y - w.body.getPosition().y) + l.vx * 0.2);
   }
 
   private suspend(w: Wheel) {

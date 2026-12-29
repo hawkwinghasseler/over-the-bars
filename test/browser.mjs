@@ -1,12 +1,12 @@
 // node test/browser.mjs : plays the real page in hidden Edge or Chrome and saves screenshots to test/shots.
 import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
-const server = await createServer({ server: { port: 5191, strictPort: true }, logLevel: 'error' }); await server.listen();
+const server = await createServer({ server: { port: Number(process.env.PORT ?? 5191), strictPort: true }, logLevel: 'error' }); await server.listen();
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }), problems = [];
 page.on('pageerror', (e) => problems.push(String(e))); page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
 try {
-  await page.goto('http://localhost:5191/'); await page.waitForTimeout(1200); await page.screenshot({ path: 'test/shots/menu.png' });
+  await page.goto(`http://localhost:${process.env.PORT ?? 5191}/`); await page.waitForTimeout(1200); await page.screenshot({ path: 'test/shots/menu.png' });
   // Changing vehicle while the game runs must not stop it.
   await page.getByText('Dirt bike', { exact: true }).click(); await page.waitForTimeout(500);
   const ticking = await page.evaluate(async () => { const t = window.play.game.time; await new Promise((r) => setTimeout(r, 300)); return window.play.game.time > t; });

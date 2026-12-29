@@ -133,7 +133,7 @@ export class Figures {
     if (f.breath) { f.breath.timeScale = 1 + f.puff * 2; f.breath.alpha = 0.5 + f.puff * 0.35; }
     f.state.update(f.sk, dt); f.state.apply(f.sk, f.pose);
     const hip = f.bone('hip'); hip.x = o.x * ART; hip.y = o.y * ART;
-    f.turn('torso', torso); f.turn('pelvis', (torso - Math.PI / 2) * 0.5); f.turn('head', a('head') - torso);
+    f.turn('torso', torso); f.turn('pelvis', (torso - Math.PI / 2) * 0.5); f.turn('neck', a('neck') - torso); f.turn('head', a('head') - a('neck'));
     const tilt = footTilt(rider.stance);
     (['n', 'f'] as const).forEach((s, i) => {
       f.turn(`thigh_${s}`, a(`thigh_${s}`)); f.turn(`shin_${s}`, a(`shin_${s}`) - a(`thigh_${s}`));

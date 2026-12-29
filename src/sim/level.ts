@@ -5,17 +5,34 @@ import { setMass } from './vehicle';
 /**
  * A level is a list of pieces laid end to end from left to right, in metres.
  * Ground: flat, slope, hill, kicker (a ramp that ends in a drop), pit, steps, bumps.
- * On the ground at the current spot: crates, seesaw, bridge (spans a pit of its own), log, hurdle (a loose bar at this height: jump it or knock it off), checkpoint, finish.
+ * On the ground at the current spot: crates, barrels (loose, they roll), seesaw, log, hurdle (a loose bar at this height: jump it or knock it off), sign (hangs down to this height: duck), checkpoint, finish.
+ * Across a pit of their own: bridge, rotten (planks that drop soon after they are touched), ferry (length, platform width, seconds there and back).
+ * route: a second way, raised on posts. It starts so far ahead and so high above here, and is laid from ground pieces of its own; the ground carries on underneath.
  */
 export type Piece =
   | ['flat', number] | ['slope', number, number] | ['grade', number, number] | ['hill', number, number] | ['kicker', number, number]
   | ['pit', number, number] | ['steps', number, number, number] | ['bumps', number, number, number]
   | ['crates', number, number, number] | ['seesaw', number] | ['bridge', number, number] | ['log', number] | ['hurdle', number]
-  | ['checkpoint'] | ['finish'];
-export interface LevelSpec { name: string; blurb: string; sky: [string, string]; hills: [string, string]; ground: [string, string]; pieces: Piece[] }
+  | ['barrels', number, number] | ['sign', number] | ['rotten', number, number] | ['ferry', number, number, number]
+  | ['route', number, number, Piece[]] | ['checkpoint'] | ['finish'];
+export interface LevelSpec { name: string; blurb: string; /** What it looks like, from src/view/places.ts. */ place?: 'town' | 'quarry' | 'scrapyard'; sky: [string, string]; hills: [string, string]; ground: [string, string]; pieces: Piece[] }
 
-export interface Prop { kind: 'bar' | 'crate' | 'plank' | 'ramp' | 'log' | 'pivot'; body: Body; w: number; h: number; home: { x: number; y: number; a: number } }
+/** `used`: someone has been on it since the last start. */
+export interface Route { top: { x: number; y: number }[]; body: Body; used: boolean }
+/** `since`: seconds since a rotten plank was first touched. */
+export interface Prop { since?: number; kind: 'barrel' | 'sign' | 'rotten' | 'ferry' | 'bar' | 'crate' | 'plank' | 'ramp' | 'log' | 'pivot'; body: Body; w: number; h: number; home: { x: number; y: number; a: number } }
 export const START = 6;
+/** How thick a raised route is, and how long a rotten plank holds. */
+export const DECK = 0.16, ROTTEN = 0.3;
+const near = (points: { x: number; y: number }[], x: number, below: number) => {
+  let best = -Infinity, lo = 0, hi = points.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (points[mid].x < x) lo = mid + 1; else hi = mid; } // the first point at or past x
+  for (let i = Math.max(1, lo); i < points.length && points[i - 1].x <= x; i++) {
+    const a = points[i - 1], b = points[i];
+    if (a.x <= x && x <= b.x && b.x > a.x) { const y = a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x); if (y <= below) best = Math.max(best, y); }
+  }
+  return best;
+};
 /** A seesaw's plank: thin at the ends, so small wheels can roll on. */
 export const rampOutline = (w: number, h: number) => [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, -h / 2 + 0.015], [w / 2 - 0.7, h / 2], [-w / 2 + 0.7, h / 2], [-w / 2, -h / 2 + 0.015]].map(([x, y]) => ({ x, y }));
 
@@ -23,16 +40,29 @@ export class Level {
   readonly points: { x: number; y: number }[] = [{ x: -8, y: 5 }, { x: -8, y: 0 }];
   readonly checkpoints: number[] = [START];
   readonly props: Prop[] = [];
+  readonly routes: Route[] = [];
+  readonly ferries: { prop: Prop; from: number; to: number; period: number }[] = [];
+  private time = 0;
   finish = Infinity;
   readonly bottom: number;
   readonly ground: Body;
 
   constructor(private world: World, readonly spec: LevelSpec) {
-    let x = 0, y = 0;
-    const later: (() => void)[] = [], to = (nx: number, ny: number) => { this.points.push({ x: (x = nx), y: (y = ny) }); };
+    this.points.push({ x: 0, y: 0 });
+    const later: (() => void)[] = [], end = this.lay(spec.pieces, 0, 0, this.points, later);
+    this.points.push({ x: end.x + 25, y: end.y }, { x: end.x + 25, y: end.y + 12 });
+    this.bottom = Math.min(...this.points.map((q) => q.y));
+    this.ground = world.createBody();
+    this.ground.createFixture({ shape: new ChainShape(this.points, false), friction: 0.95, filterCategoryBits: HIT.ground });
+    for (const f of later) f();
+  }
+
+  /** Lays pieces end to end from a spot, adding to `points`. Things that stand on them go in `later`, for when the ground exists. */
+  private lay(pieces: Piece[], x: number, y: number, points: { x: number; y: number }[], later: (() => void)[]) {
+    const to = (nx: number, ny: number) => { points.push({ x: (x = nx), y: (y = ny) }); };
+    const hole = (len: number) => { to(x + 0.1, y - 6); to(x + len - 0.2, y); to(x + 0.1, y + 6); };
     const curve = (len: number, f: (t: number) => number) => { const x0 = x, y0 = y, n = Math.max(6, Math.ceil(len / 0.4)); for (let i = 1; i <= n; i++) to(x0 + (len * i) / n, y0 + f(i / n)); };
-    this.points.push({ x, y });
-    for (const p of spec.pieces) {
+    for (const p of pieces) {
       const at = { x, y };
       switch (p[0]) {
         case 'flat': to(x + p[1], y); break;
@@ -44,42 +74,54 @@ export class Level {
         case 'steps': for (let i = 0; i < p[1]; i++) { to(x + 0.02, y + p[3]); to(x + p[2], y); } break;
         case 'bumps': for (let i = 0; i < p[1]; i++) curve(p[2], (t) => p[3] * Math.sin(Math.PI * t) ** 2); break;
         case 'crates': later.push(() => { for (let c = 0; c < p[1]; c++) for (let r = 0; r < p[2]; r++) this.add('crate', at.x + (c + 0.5) * p[3] * 1.02, at.y + (r + 0.5) * p[3], p[3], p[3], 14); }); break;
+        case 'barrels': later.push(() => { for (let c = 0; c < p[1]; c++) this.add('barrel', at.x + c * p[2] * 2.05, at.y + p[2], p[2] * 2, p[2] * 2, 25); }); break;
+        case 'sign': later.push(() => { const b = this.add('sign', at.x, at.y + p[1] + 0.35, 0.08, 0.7, 200); this.hinge(this.ground, b, at.x, at.y + p[1] + 0.8); }); break;
+        case 'rotten': later.push(() => { const w = p[1] / p[2]; for (let i = 0; i < p[2]; i++) this.add('rotten', at.x + (i + 0.5) * w, at.y - 0.06, w - 0.02, 0.12, 0); }); hole(p[1]); break;
+        case 'ferry': later.push(() => { this.add('ferry', at.x + p[2] / 2 + 0.1, at.y - 0.07, p[2], 0.14, 0, true); const prop = this.props[this.props.length - 1]; this.ferries.push({ prop, from: prop.home.x, to: at.x + p[1] - p[2] / 2 - 0.1, period: p[3] }); }); hole(p[1]); break;
+        case 'route': later.push(() => this.route(p[3], at.x + p[1], at.y + p[2])); break;
         case 'log': later.push(() => this.add('log', at.x, at.y + p[1] * 0.4, p[1] * 2, p[1] * 2, 0)); break;
         case 'hurdle': later.push(() => { const b = this.add('bar', at.x, at.y + p[1], 0.07, 0.07, 300); b.setGravityScale(0); b.setAwake(false); }); break;
         case 'seesaw': later.push(() => this.seesaw(at.x + p[1] / 2, at.y, p[1])); to(x + p[1], y); break;
-        case 'bridge': later.push(() => this.bridge(at.x, at.y, p[1], p[2])); to(x + 0.1, y - 6); to(x + p[1] - 0.2, y); to(x + 0.1, y + 6); break;
+        case 'bridge': later.push(() => this.bridge(at.x, at.y, p[1], p[2])); hole(p[1]); break;
         case 'checkpoint': this.checkpoints.push(x); break;
         case 'finish': this.finish = x; break;
       }
     }
-    to(x + 25, y); this.points.push({ x, y: y + 12 });
-    this.bottom = Math.min(...this.points.map((q) => q.y));
-    this.ground = world.createBody();
-    this.ground.createFixture({ shape: new ChainShape(this.points, false), friction: 0.95, filterCategoryBits: HIT.ground });
-    for (const f of later) f();
+    return { x, y };
+  }
+  private route(pieces: Piece[], x: number, y: number) {
+    const top = [{ x, y }], later: (() => void)[] = []; this.lay(pieces, x, y, top, later);
+    const body = this.world.createBody(), n = top.length - 1, under = top.map((p, i) => ({ x: p.x + (i === 0 ? 0.35 : i === n ? -0.35 : 0), y: p.y - DECK })).filter((p) => p.x >= x + 0.35 && p.x <= top[n].x - 0.35);
+    body.createFixture({ shape: new ChainShape([...top, ...under.reverse()], true), friction: 0.95, filterCategoryBits: HIT.ground });
+    this.routes.push({ top, body, used: false }); for (const f of later) f();
   }
 
-  /** Highest ground at x. */
-  heightAt(x: number) {
-    let best = -Infinity;
-    for (let i = 1; i < this.points.length; i++) {
-      const a = this.points[i - 1], b = this.points[i];
-      if (a.x <= x && x <= b.x && b.x > a.x) best = Math.max(best, a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x));
-    }
-    return best;
+  /** Before each physics step: move the ferries, drop what is rotten, note who took the high road. */
+  step(dt: number) {
+    this.time += dt;
+    for (const { prop, from, to, period } of this.ferries) { const x = (from + to) / 2 - ((to - from) / 2) * Math.cos((this.time * 2 * Math.PI) / period); prop.body.setLinearVelocity({ x: (x - prop.body.getPosition().x) / dt, y: 0 }); }
+    const touched = (b: Body) => { for (let c = b.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && c.other?.isDynamic()) return true; return false; };
+    for (const p of this.props) if (p.kind === 'rotten' && !p.body.isDynamic()) { if (p.since !== undefined) p.since += dt; else if (touched(p.body)) p.since = 0; if (p.since! > ROTTEN) { p.body.setDynamic(); setMass(p.body, 12); } }
+    for (const r of this.routes) r.used ||= touched(r.body);
   }
+
+  /** Highest ground at x, not counting raised routes. */
+  heightAt(x: number) { return near(this.points, x, Infinity); }
+  /** What someone at this height would come down on at x: ground or a raised route. */
+  under(x: number, y: number) { return Math.max(near(this.points, x, Infinity), ...this.routes.map((r) => near(r.top, x, y))); }
 
   /** Takes a smashed crate out of play until the next attempt. */
   smash(crate: Prop) { crate.body.setActive(false); }
 
   /** Puts crates, planks and logs back where they started. */
   reset() {
-    for (const { kind, body, home } of this.props) { body.setActive(true); body.setTransform(home, home.a); body.setLinearVelocity({ x: 0, y: 0 }); body.setAngularVelocity(0); body.setAwake(kind !== 'bar'); if (kind === 'bar') body.setGravityScale(0); }
+    this.time = 0; for (const r of this.routes) r.used = false;
+    for (const p of this.props) { const { kind, body, home } = p; if (kind === 'rotten') { body.setStatic(); p.since = undefined; } body.setActive(true); body.setTransform(home, home.a); body.setLinearVelocity({ x: 0, y: 0 }); body.setAngularVelocity(0); body.setAwake(kind !== 'bar'); if (kind === 'bar') body.setGravityScale(0); }
   }
 
-  private add(kind: Prop['kind'], x: number, y: number, w: number, h: number, density: number) {
-    const body = density ? this.world.createDynamicBody({ position: { x, y } }) : this.world.createBody({ position: { x, y } });
-    body.createFixture({ shape: kind === 'log' || kind === 'pivot' ? new CircleShape(w / 2) : kind === 'ramp' ? new PolygonShape(rampOutline(w, h)) : new BoxShape(w / 2, h / 2), density: 1, friction: 0.8, restitution: 0.05, filterCategoryBits: HIT.prop });
+  private add(kind: Prop['kind'], x: number, y: number, w: number, h: number, density: number, moving = false) {
+    const body = moving ? this.world.createKinematicBody({ position: { x, y } }) : density ? this.world.createDynamicBody({ position: { x, y } }) : this.world.createBody({ position: { x, y } });
+    body.createFixture({ shape: kind === 'log' || kind === 'pivot' || kind === 'barrel' ? new CircleShape(w / 2) : kind === 'ramp' ? new PolygonShape(rampOutline(w, h)) : new BoxShape(w / 2, h / 2), density: 1, friction: 0.8, restitution: 0.05, filterCategoryBits: HIT.prop });
     if (density) setMass(body, density * w * h);
     this.props.push({ kind, body, w, h, home: { x, y, a: 0 } });
     return body;

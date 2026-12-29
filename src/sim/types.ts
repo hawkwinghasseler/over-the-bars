@@ -15,8 +15,8 @@ export interface Legs { spring: number; give: number; brace: number; rise: numbe
 export interface Place {
   /** Where the hands hold; null when there is nothing to hold. */
   grip: P | null;
-  /** Near foot, then far foot. On a deck the near foot does the kicking. `fixed` pedals always turn with the wheel. */
-  feet: { kind: 'pedals'; radius: number; gear: number; at?: P; fixed?: boolean } | { kind: 'pegs'; at: [P, P] } | { kind: 'deck'; at: [P, P] };
+  /** Near foot, then far foot. On a deck the near foot does the kicking. `fixed` pedals always turn with the wheel; others freewheel. `cadence` is the fastest the legs can go, in turns a minute: beyond it they add nothing. */
+  feet: { kind: 'pedals'; radius: number; gear: number; cadence: number; at?: P; fixed?: boolean; /** Where the feet go when fixed pedals turn faster than the legs can: no power, and a third of the brake, until it slows down. */ off?: P } | { kind: 'pegs'; at: [P, P] } | { kind: 'deck'; at: [P, P] };
   /**
    * Only for things light enough to jump. How far the hips drop and rise (art units) when the rider crouches and springs up.
    * `free`: nothing ties the feet down, so the rider jumps off and the board rolls on underneath. `ollie`: unless leaning back, which brings the board along.
@@ -50,11 +50,11 @@ export interface VehicleSpec extends Place {
   /** The only riders who fit, one at a time. */
   only?: string[];
   engine: { torque: number; power: number; topSpeed: number; drag: number; /** Pushed along with a foot, one push for each press: newtons at the hardest, and seconds the longest push takes. */ kick?: { force: number; time: number };
-    /** Always pushed by a jet of air from this point: newtons, and how far power and brake swing its push, in degrees. */ thrust?: { force: number; at: P; aim: [number, number] };
-    /** One wheel. `assist` is how much of the balancing is done for the player: 1 never falls, 0 falls like a stick. `pedal` is N m. */ unicycle?: { assist: number; pedal: number };
-    /** A sprung stick: share of the landing speed it gives back, what a perfectly timed push adds, the slowest and fastest take-off (m/s), and how far it can be aimed (degrees). */ pogo?: { keep: number; push: number; idle: number; most: number; aim: number } }; brake: number; leanTorque: number;
-  /** Torque (N m) the rider uses to keep level in the air when not leaning, for things too tippy to land otherwise. */
-  steady?: number;
+    /** Always pushed by a jet of air from this point: newtons, how far power and brake can swing its push (degrees), and how fast (degrees a second). It stays where it is left. */ thrust?: { force: number; at: P; aim: [number, number]; turn: number };
+    /** One wheel, and nobody helps with the balancing. `pedal` is N m. */ unicycle?: { pedal: number };
+    /** A sprung stick: share of the landing speed it gives back, what a perfectly timed push adds, and the slowest and fastest take-off (m/s). */ pogo?: { keep: number; push: number; idle: number; most: number } }; brake: number; leanTorque: number;
+  /** W and S move the rider and they stay there, as on things you sit in. Otherwise letting go returns to the middle. */
+  holds?: boolean;
 }
 /** Rider ids for every place on a vehicle. The first can be swapped; if that rider was already aboard, the vehicle's own takes their place. */
 export function crewOf(v: VehicleSpec, first = ''): string[] {

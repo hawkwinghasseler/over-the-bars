@@ -53,7 +53,7 @@ function show(open: boolean) { playing = !open; menu.hidden = !open; $('hud').hi
 /** Full screen also lets the game keep Ctrl+W and Esc for itself, where the browser allows it. */
 function ride() {
   const wide = $<HTMLInputElement>('wide').checked, { keyboard } = navigator as { keyboard?: { lock(codes: string[]): Promise<void> } };
-  if (wide && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => keyboard?.lock(['KeyW', 'KeyN', 'KeyT', 'Escape'])).catch(() => {}); // refused without a real key press or click: play in the window
+  if (wide && !document.fullscreenElement) document.documentElement.requestFullscreen?.().then(() => keyboard?.lock(['KeyW', 'KeyN', 'KeyT', 'KeyD', 'ArrowLeft', 'ArrowRight', 'AltLeft', 'AltRight', 'Escape'])).catch(() => {}); // refused without a real key press or click: play in the window
   show(false);
 }
 menu.addEventListener('submit', (e) => { e.preventDefault(); ride(); });

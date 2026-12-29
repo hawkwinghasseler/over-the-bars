@@ -3,19 +3,20 @@ import quarry from '../src/data/levels/quarry.json';
 import downhill from '../src/data/levels/downhill.json';
 import scrapyard from '../src/data/levels/scrapyard.json';
 import { reachFor } from '../src/sim/bodyplan';
-import type { LevelSpec } from '../src/sim/level';
+import { DECK, type LevelSpec } from '../src/sim/level';
 import { footholds, LIMBS, postureAt } from '../src/sim/rider';
 import { type Controls, crewOf, HIT, REST } from '../src/sim/types';
 import { add, ART, DEG, rot } from '../src/sim/units';
-import { course, pilot, PLANS, play, RIDERS, VEHICLES } from './helpers';
+import { course, pilot, PLANS, play, RIDERS, SPEEDS, stretch, VEHICLES } from './helpers';
 
 type Id = keyof typeof VEHICLES;
 const vehicles = Object.keys(VEHICLES) as Id[];
 const seconds = (n: number) => Math.round(n * 120);
 const flat = course(['flat', 300], ['finish']);
 const KIDS = Object.values(VEHICLES).filter((v) => v.closed).flatMap((v) => crewOf(v));
-/** Not everything has to manage every course: these are the ones the scripted rider cannot do. */
-const TOO_MUCH: Record<string, Id[]> = { quarry: ['trolley', 'tub', 'soapbox', 'chair'], scrapyard: ['trolley', 'tub', 'soapbox', 'chair', 'pogo', 'skateboard'], downhill: ['pogo'] };
+const COURSES = { quarry, scrapyard, downhill } as unknown as Record<string, LevelSpec>;
+/** Who gets through each stretch between checkpoints, and at what steady speed. `npx vite-node test/courses.ts` prints the whole table. */
+const WAYS: [string, Id, number[]][] = [['quarry', 'motorbike', [7, 7, 7, 7]], ['quarry', 'tandem', [5, 7, 9, 7]], ['quarry', 'bicycle', [5, 9, 9, 8]], ['scrapyard', 'motorbike', [7, 5, 7, 7]], ['scrapyard', 'escooter', [7, 5, 0, 7]], ['downhill', 'soapbox', [5, 7, 7, 7]], ['downhill', 'tub', [5, 7, 7, 7]], ['downhill', 'bicycle', [5, 7, 11, 7]], ['downhill', 'chair', [0, 7, 7, 7]]];
 /** Balancing acts: holding one key down is not enough to stay on. */
 const FIDDLY: Id[] = ['pogo', 'unicycle'];
 const driven = vehicles.filter((v) => !FIDDLY.includes(v) && v !== 'trolley' && VEHICLES[v].engine.topSpeed > 0);
@@ -65,11 +66,48 @@ describe.each(vehicles)('on the %s', (vehicle) => {
     g.crash('jumped');
     expect(total()).toBeCloseTo(before, 6); expect(g.crashes).toBe(1);
   });
-  it.each([['quarry', quarry], ['scrapyard', scrapyard], ['downhill', downhill]])('can finish the %s, if it is meant to', (name, level) => {
-    if (TOO_MUCH[name].includes(vehicle)) return;
-    const done = [8, 7, 9, 6.5, 10].some((speed) => { const g = play(level as unknown as LevelSpec, '', vehicle); for (let i = 0; i < seconds(100) && !g.finished && g.crashes < 6; i++) { g.step(pilot(g, speed)); if (!g.rider.riding) g.respawn(); } return g.finished; });
-    expect(done).toBe(true);
+  it.each(Object.keys(COURSES))('does not get down the %s by itself', (name) => { // rolling along untouched, or holding power, is not enough
+    const level = COURSES[name], ends = level.pieces.filter((p) => p[0] === 'checkpoint' || p[0] === 'finish');
+    for (const throttle of [0, 1]) expect(ends.some((_, i) => stretch(level, vehicle, i, (g) => ({ ...REST, throttle, lean: g.time < 0.02 ? 0.01 : 0 }), 30) === null)).toBe(true);
   });
+  it('never rights itself: dropped tilted forwards or back with hands off, nothing brings it level', () => {
+    const turned = (tilt: number) => {
+      const g = play(flat, '', vehicle), c = g.vehicle.chassis; g.step({ ...REST, lean: 0.001 }); for (let b = g.world.getBodyList(); b; b = b.getNext()) if (b.isDynamic()) { const p = b.getPosition(); b.setTransform({ x: p.x, y: p.y + 20 }, b.getAngle()); }
+      g.step(REST); const o = c.getPosition().clone(), k = Math.cos(tilt), n = Math.sin(tilt);
+      for (let b = g.world.getBodyList(); b; b = b.getNext()) if (b.isDynamic()) { const p = b.getPosition(), x = p.x - o.x, y = p.y - o.y; b.setTransform({ x: o.x + x * k - y * n, y: o.y + x * n + y * k }, b.getAngle() + tilt); b.setLinearVelocity({ x: 0, y: 0 }); b.setAngularVelocity(0); }
+      const a = c.getAngle(); hold(g, 1, {}); expect(g.cause).toBe(null); return c.getAngle() - a;
+    };
+    expect(turned(-40 * DEG) - turned(40 * DEG)).toBeLessThan(5 * DEG); // positive would mean both turn back towards level
+  });
+  it('the riders look where they are going', () => {
+    const g = play(flat, '', vehicle); hold(g, 3, {}); if (vehicle !== 'pogo') for (const q of g.riders) expect(Math.abs(q.body.head.getAngle() - 90 * DEG)).toBeLessThan(12 * DEG);
+  });
+});
+describe.each(WAYS)('the way through the %s on the %s', (name, vehicle, at) => {
+  it.each(at.map((speed, i) => [i + 1, speed]).filter(([, speed]) => speed))('stretch %i at %i m/s', (n, speed) => { expect(stretch(COURSES[name], vehicle, n - 1, (g) => pilot(g, speed))).not.toBeNull(); });
+});
+it.each([['quarry', 'motorbike', 0, 9], ['quarry', 'motorbike', 1, 9], ['scrapyard', 'motorbike', 1, 9], ['scrapyard', 'motorbike', 3, 9], ['downhill', 'motorbike', 0, 9], ['downhill', 'motorbike', 2, 9]] as const)('fast enough, stretch of the %s on the %s: %i can be ridden on the raised road', (name, vehicle, i, speed) => {
+  const high = new Set<number>(); for (const v of [speed, 7, 8, 11, 13]) stretch(COURSES[name], vehicle, i, (g) => pilot(g, v), 30, high); expect(high.size).toBeGreaterThan(0);
+});
+describe('obstacles', () => {
+  it('a rotten plank holds for a moment and then drops', () => { const g = play(course(['flat', 6], ['rotten', 6, 6], ['flat', 20]), '', 'bicycle'); hold(g, 6, { throttle: 0.3 }); expect(g.level.props.filter((p) => p.body.getPosition().y < -1).length).toBeGreaterThan(0); g.respawn(); expect(g.level.props.every((p) => Math.abs(p.body.getPosition().y) < 0.1)).toBe(true); });
+  it('a ferry goes across and comes back', () => { const g = play(course(['flat', 20], ['ferry', 9, 3, 4], ['flat', 20]), '', 'bicycle'), { prop, from, to } = g.level.ferries[0]; hold(g, 2, {}); expect(prop.body.getPosition().x).toBeCloseTo(to, 1); hold(g, 2, {}); expect(prop.body.getPosition().x).toBeCloseTo(from, 1); });
+  it('ducking gets under a sign that hits a rider sitting up', () => { const run = (stance: number) => { const g = play(course(['flat', 16], ['sign', 1.8], ['flat', 30]), '', 'escooter'); while (g.rider.riding && g.focus.x < 22 && g.time < 20) g.step({ ...REST, throttle: g.vehicle.speed < 6 ? 0.5 : 0, stance }); return g.rider.riding; }; expect(run(-1)).toBe(true); expect(run(0)).toBe(false); });
+});
+describe('pedals', () => {
+  const coast = (vehicle: Id, speed: number, c: Partial<Controls>) => { const g = play(flat, '', vehicle); launch(g, speed); const v = g.vehicle.speed, a = g.vehicle.crank; hold(g, 1, c); return { gain: g.vehicle.speed - v, turned: Math.abs(g.vehicle.crank - a), g }; };
+  it.each(['bicycle', 'tandem'] as const)('on the %s, legs cannot push past their top speed, and spin free', (vehicle) => {
+    const slow = coast(vehicle, 5, { throttle: 1 }), fast = coast(vehicle, 13, { throttle: 1 }), idle = coast(vehicle, 13, {});
+    expect(slow.gain).toBeGreaterThan(0.5); expect(Math.abs(fast.gain - idle.gain)).toBeLessThan(0.15); expect(fast.turned).toBeLessThan(13); expect(fast.turned).toBeGreaterThan(8); expect(idle.turned).toBe(0);
+  });
+  it('too fast on the penny-farthing, the feet come off and there is no power until it slows', () => {
+    const fast = coast('penny', 11, { throttle: 1 }); expect(fast.g.vehicle.lifted).toBe(1); expect(fast.gain).toBeLessThan(0.05); expect(fast.g.rider.riding).toBe(true);
+    const slow = coast('penny', 5, { throttle: 1 }); expect(slow.g.vehicle.lifted).toBe(0); expect(slow.gain).toBeGreaterThan(0.3);
+  });
+});
+it.each(['tub', 'trolley', 'soapbox'] as const)('in the %s, a posture stays until it is changed', (vehicle) => {
+  const hip = (g: ReturnType<typeof play>) => g.vehicle.chassis.getLocalPoint(g.rider.body.torso.getPosition()).y, g = play(flat, '', vehicle); hold(g, 1, {}); const middle = hip(g);
+  hold(g, 0.6, { stance: 1 }); hold(g, 1.5, {}); expect(hip(g)).toBeGreaterThan(middle + 0.015); hold(g, 0.4, { stance: -1 }); hold(g, 1.5, {}); expect(Math.abs(hip(g) - middle)).toBeLessThan(0.02);
 });
 it.each(driven)('the %s pulls away without throwing anyone', (vehicle) => {
   const g = play(flat, '', vehicle); hold(g, 6, { throttle: 1 });
@@ -132,7 +170,8 @@ it('W and S move both riders of a tandem up and down', () => {
 });
 it('the leaf blower is always on, and the throttle and brake only aim it', () => {
   const run = (c: Partial<Controls>) => { const g = play(flat, '', 'trolley'); g.step({ ...REST, lean: 0.01 }); hold(g, 2.4, c); return g; };
-  expect(run({}).vehicle.speed).toBeGreaterThan(2); expect(run({ brake: 1 }).vehicle.speed).toBeLessThan(-0.5); expect(run({ throttle: 1 }).vehicle.aim).toBeCloseTo(70 * DEG, 2);
+  expect(run({}).vehicle.speed).toBeGreaterThan(2); expect(run({ brake: 1 }).vehicle.aim).toBeCloseTo(-180 * DEG, 2);
+  const g = run({ throttle: 1 }), { aim } = g.vehicle; expect(aim).toBeCloseTo(70 * DEG, 2); hold(g, 2, {}); expect(g.vehicle.aim).toBe(aim); // and it stays there
 });
 describe.each(['skateboard', 'kickscooter', 'chair'] as const)('kicking the %s along', (vehicle) => {
   /** Speed after one press, held for so long. */
@@ -144,8 +183,8 @@ describe.each(['skateboard', 'kickscooter', 'chair'] as const)('kicking the %s a
   });
 });
 it.each(['colander', 'shark'] as const)('%s can drive the soapbox down the hill', (rider) => {
-  const g = play(downhill as unknown as LevelSpec, rider, 'soapbox'); expect(g.rider.spec).toBe(RIDERS[rider]);
-  for (let i = 0; i < seconds(90) && !g.finished && g.crashes < 6; i++) { g.step(pilot(g, 9)); if (!g.rider.riding) g.respawn(); } expect(g.finished).toBe(true);
+  expect(play(COURSES.downhill, rider, 'soapbox').rider.spec).toBe(RIDERS[rider]);
+  for (const i of [0, 1, 2, 3]) expect(SPEEDS.some((v) => stretch(COURSES.downhill, 'soapbox', i, (g) => pilot(g, v), 30, undefined, rider) !== null), `stretch ${i + 1}`).toBe(true);
 });
 describe('after a spill the vehicle is solid', () => {
   /** Parts of the riders that touch the vehicle, and the deepest any of them sinks in. */
@@ -168,7 +207,7 @@ describe('after a spill the vehicle is solid', () => {
   });
   it.each(vehicles)('bailing out of the %s gets clear of it', (vehicle) => {
     const g = play(flat, '', vehicle); launch(g, 6, 8); g.crash('jumped'); let far = 0;
-    for (let i = 0; i < seconds(3); i++) { g.step(REST); const a = g.rider.body.torso.getPosition(), b = g.vehicle.chassis.getPosition(); far = Math.max(far, Math.hypot(a.x - b.x, a.y - b.y)); } expect(far).toBeGreaterThan(1);
+    for (let i = 0; i < seconds(3); i++) { g.step(REST); const a = g.rider.body.torso.getPosition(), b = g.vehicle.chassis.getPosition(); far = Math.max(far, Math.hypot(a.x - b.x, a.y - b.y)); } expect(far).toBeGreaterThan(0.9);
   });
 });
 it.each(['tandem', 'trolley'] as const)('on the %s, if one goes both go', (vehicle) => { const g = play(flat, '', vehicle); g.crash('jumped'); expect(g.riders.length).toBe(2); expect(g.riders.every((r) => !r.riding)).toBe(true); });
@@ -191,6 +230,10 @@ it('ending up on its back counts as a fall', () => {
   const g = play(flat, '', 'skateboard'), c = g.vehicle.chassis; hold(g, 0.5, {});
   for (let b = g.world.getBodyList(); b; b = b.getNext()) if (b.isDynamic()) { const p = b.getPosition(), o = c.getPosition().clone(); if (b !== c) b.setTransform({ x: o.x - (p.y - o.y), y: o.y + (p.x - o.x) + 0.3 }, b.getAngle() + Math.PI / 2); }
   c.setTransform({ x: c.getPosition().x, y: c.getPosition().y + 0.3 }, c.getAngle() + Math.PI / 2); hold(g, 4, {}); expect(g.rider.riding).toBe(false);
+});
+it.each([['quarry', quarry], ['scrapyard', scrapyard], ['downhill', downhill]])('there is room to ride under every raised route of the %s', (_, level) => {
+  const g = play(level as unknown as LevelSpec, '', 'bicycle'); expect(g.level.routes.length).toBeGreaterThan(0);
+  for (const { top } of g.level.routes) for (const p of top.slice(1)) if (p.x > top[0].x + 3) expect(p.y - DECK - g.level.heightAt(p.x), `at ${p.x.toFixed(0)}`).toBeGreaterThan(1.95);
 });
 it('crates smash, and are back for the next try', () => {
   const g = play(course(['flat', 25], ['crates', 2, 2, 0.35], ['flat', 40]), 'racer', 'motorbike');

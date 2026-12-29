@@ -2,9 +2,9 @@ import { DEG, type P, rot } from './units';
 
 interface RigBone { name: string; parent?: string; x?: number; y?: number; rotation?: number; length?: number }
 export interface RigData { bones: RigBone[] }
-export interface BodyPlan { thigh: number; shin: number; uarm: number; farm: number; /** Shoulder and neck from the hip, along the torso. */ shoulder: P; neck: P; /** Angle between shin and foot as drawn. */ footRest: number; /** Size next to an adult. */ size: number }
+export interface BodyPlan { thigh: number; shin: number; uarm: number; farm: number; /** Shoulder and neck from the hip, along the torso. */ shoulder: P; neck: P; /** Base of the skull from the bottom of the neck, along the neck, and the size of the head next to an adult's. */ skull: P; headSize: number; /** Angle between shin and foot as drawn. */ footRest: number; /** Size next to an adult. */ size: number }
 
-const ADULT_SHIN = 365.04;
+const ADULT_SHIN = 365.04, ADULT_NECK = 48;
 /** Reads a rider's proportions from the rig, so the physics always matches the drawing. */
 export function bodyPlan(rig: RigData): BodyPlan {
   const world = new Map<string, { o: P; a: number; length: number }>();
@@ -13,10 +13,10 @@ export function bodyPlan(rig: RigData): BodyPlan {
     world.set(b.name, { o: [p.o[0] + v[0], p.o[1] + v[1]], a: p.a + (b.rotation ?? 0) * DEG, length: b.length ?? 0 });
   }
   const get = (n: string) => { const w = world.get(n); if (!w) throw new Error(`The rider rig has no bone called ${n}`); return w; };
-  const torso = get('torso'), local = (n: string) => rot([get(n).o[0] - torso.o[0], get(n).o[1] - torso.o[1]], -torso.a);
+  const local = (n: string, from = get('torso')) => rot([get(n).o[0] - from.o[0], get(n).o[1] - from.o[1]], -from.a), skull = local('head', get('neck'));
   return {
     size: get('shin_n').length / ADULT_SHIN, thigh: get('thigh_n').length, shin: get('shin_n').length, uarm: get('uarm_n').length, farm: get('farm_n').length,
-    shoulder: local('uarm_n'), neck: local('neck'), footRest: get('foot_n').a - get('shin_n').a,
+    shoulder: local('uarm_n'), neck: local('neck'), skull, headSize: skull[0] / ADULT_NECK, footRest: get('foot_n').a - get('shin_n').a,
   };
 }
 

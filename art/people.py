@@ -105,7 +105,7 @@ def person(p):
         x=p.get('flare',0);sh=np.maximum(mask(spline([(280-108*r,740),(280-100*r-x*.3,800),(280-91*r-x*.7,bot-90),(280-90*r-x,bot)],False).tolist()+[(290,bot+8)]+spline([(280+88*r+x,bot+6),(280+94*r+x*.7,bot-50),(280+100*r+x*.3,830),(280+108*r,740)],False).tolist()),circ(Hc,rH));fl=over(fl,INK,line([(180-x,bot-14),(290,bot-6),(376+x,bot-10)],1.6)*.7)
     for z in p.get('shortsart',[]):fl=z(fl,sh)
     pair('seat',seat,flat(legs));pair('shortsleg',sh,fl);kind,*c=p['shoes'];img,al=SHOES[kind](*c);put('shoe',img,al)
-    T=lambda q:[float(v) for v in(Hc+(np.array(q)-Hc)*kid)];paint.finish(joints=dict({k:T(J[k]) for k in('H','K','An','S','E','G','N','Ball')},Hr=rH*kid),k=kid,tails=tails)
+    T=lambda q:[float(v) for v in(Hc+(np.array(q)-Hc)*kid)];paint.finish(joints=dict({k:T(J[k]) for k in('H','K','An','S','E','G','N','Ball')},Hr=rH*kid),k=kid,headk=hk,stiff=p.get('stiff',222),tails=tails)
 
 def sole(m,h,c):return m*np.clip((yy-h)/1.5,0,1),c
 def sneaker(c,s=WHITE):

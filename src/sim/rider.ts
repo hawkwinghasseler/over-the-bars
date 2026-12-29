@@ -4,15 +4,17 @@ import { type Controls, HIT, type Legs, type Place, type Posture, type Postures,
 import { add, ART, clamp, DEG, mix, type P, rot, wrap } from './units';
 import { box, setMass, springJoint, type Vehicle } from './vehicle';
 
-export const LIMBS = ['torso', 'head', 'thigh_n', 'shin_n', 'uarm_n', 'farm_n', 'thigh_f', 'shin_f', 'uarm_f', 'farm_f'] as const;
+export const LIMBS = ['torso', 'neck', 'head', 'thigh_n', 'shin_n', 'uarm_n', 'farm_n', 'thigh_f', 'shin_f', 'uarm_f', 'farm_f'] as const;
 export type Limb = (typeof LIMBS)[number];
-const MASS: Record<string, number> = { torso: 38, head: 5.5, thigh: 8, shin: 4.5, uarm: 2.2, farm: 1.8 };
+const MASS: Record<string, number> = { torso: 38, neck: 1.2, head: 4.3, thigh: 8, shin: 4.5, uarm: 2.2, farm: 1.8 };
 /** Shoulder and elbow of each arm in `joints`. */
 const ARMS = [[3, 4], [7, 8]] as const;
 /** Hip and knee of each leg. */
 const LEGS = [[1, 2], [5, 6]] as const;
+/** Neck and head in `joints`. */
+const NECK = [0, 9] as const;
 /** How far each joint can turn, in degrees, measured from its parent. */
-const RANGE: Record<string, [number, number]> = { neck: [-40, 45], hip: [-215, -35], knee: [-150, 2], shoulder: [-235, 20], elbow: [-2, 150] };
+const RANGE: Record<string, [number, number]> = { neck: [-30, 42], head: [-35, 45], hip: [-215, -35], knee: [-150, 2], shoulder: [-235, 20], elbow: [-2, 150] };
 /** Legs of a seated rider, and the weight (N) they carry at rest. */
 const SEATED: Legs = { spring: 13000, give: 1500, brace: Infinity, rise: 1500, travel: 0.13, fold: 0 }, WEIGHT = 585;
 /** Seconds pushing off, seconds tucked, how fast the legs straighten in art units a second, and their stiffness (N/m) while pushing. */
@@ -24,7 +26,7 @@ const ANKLE: P = [-78, 105], TOE_DOWN = -12 * DEG;
 
 export const ankleAt = (pedal: P, tilt = TOE_DOWN, size = 1): P => add(pedal, rot([ANKLE[0] * size, ANKLE[1] * size], tilt));
 /** What the feet need to know. `size` is the rider's, next to an adult. */
-type Stance = { spec: Pick<Place, 'feet' | 'posture'>; size?: number } & Pick<Vehicle, 'crank'> & Partial<Pick<Vehicle, 'stroke' | 'kicking' | 'groundLine'>>;
+type Stance = { spec: Pick<Place, 'feet' | 'posture'>; size?: number } & Pick<Vehicle, 'crank'> & Partial<Pick<Vehicle, 'lifted' | 'stroke' | 'kicking' | 'groundLine'>>;
 /** Tilt of each foot against the vehicle. */
 export function footTilt(v: Stance): [number, number] {
   if (v.spec.feet.kind !== 'deck') return [TOE_DOWN, TOE_DOWN];
@@ -44,8 +46,8 @@ export function footholds(v: Stance): [P, P] {
     return [[mix(near[0], path[0], out), mix(near[1], path[1], out)], far];
   }
   const c: P = [f.radius * Math.cos(v.crank), f.radius * Math.sin(v.crank)];
-  const o = f.at ?? [0, 0];
-  return [ankleAt(add(o, c), TOE_DOWN, k), ankleAt([o[0] - c[0], o[1] - c[1]], TOE_DOWN, k)];
+  const o = f.at ?? [0, 0], up = f.off ? (v.lifted ?? 0) : 0, foot = (at: P, spread: number) => ankleAt(up ? [mix(at[0], f.off![0] + spread, up), mix(at[1], f.off![1], up)] : at, TOE_DOWN, k);
+  return [foot(add(o, c), 40), foot([o[0] - c[0], o[1] - c[1]], -40)];
 }
 /** The posture for a lean of -1 (back) to 1 (forward) and a stance of -1 (crouched) to 1 (tall). Leaning takes away from the stance, so no limb is overstretched. */
 export function postureAt(p: Postures, lean: number, stance = 0): Posture {
@@ -107,8 +109,8 @@ export class Rider {
       world.createJoint(joint); this.joints.push(joint);
     };
     const t = make('torso', pose.hip, torso, [box(0, 430 * size, 92 * size), circle(10 * size, 0, 95 * size)]);
-    make('head', neck, torso + 12 * DEG, [circle(120 * size, -42 * size, 112 * size)]);
-    pin(t, this.body.head, 'neck', 14);
+    const { skull, headSize: big } = plan;
+    pin(t, make('neck', neck, torso, [box(0, skull[0], 34 * size)]), 'neck', 40 * size ** 3);
     const footholdsNow = footholds(this.stance);
     (['n', 'f'] as const).forEach((s, i) => {
       const leg = reachFor(pose.hip, footholdsNow[i], plan.thigh, plan.shin, 1), arm = reachFor(shoulder, place.grip ?? add(shoulder, [i ? -130 : 190, -400]), plan.uarm, plan.farm, -1);
@@ -118,6 +120,7 @@ export class Rider {
       pin(t, make(`uarm_${s}`, shoulder, arm.upper, [box(0, plan.uarm, 38 * size)]), 'shoulder', 3);
       pin(this.body[`uarm_${s}`], make(`farm_${s}`, arm.mid, arm.lower, [box(0, plan.farm + 20, 32 * size)]), 'elbow', 2);
     });
+    pin(this.body.neck, make('head', add(neck, rot(skull, torso)), torso, [circle(72 * big, -36 * big, 112 * big)]), 'head', 26 * size ** 3);
     const { grip } = place;
     this.hands = grip ? (['farm_n', 'farm_f'] as const).map((n) => this.hold(this.body[n], grip, [plan.farm, 0])) : [];
     this.climbOn(pose.hip, footholdsNow);
@@ -148,7 +151,7 @@ export class Rider {
     for (const [hip, knee] of LEGS) for (const [index, angle, torque] of [[hip, falling ? -160 : -112, 170], [knee, falling ? -28 : -105, 110]]) {
       const j = this.joints[index]; j.setMaxMotorTorque(torque * tired); j.setMotorSpeed(clamp((angle * DEG - j.getJointAngle()) * 14, -14, 14));
     }
-    torso.applyTorque(clamp(wrap(80 * DEG - torso.getAngle()) * 260 - torso.getAngularVelocity() * 40, -110, 110) * tired, true);
+    if (c.lean) torso.applyTorque(-c.lean * 60 * tired, true);
     const local = (b: Body, x: number): P => { const p = chassis.getLocalPoint(b.getWorldPoint({ x: x / ART, y: 0 })); return [p.x * ART, p.y * ART]; };
     const feet = footholds(this.stance), at = [local(this.body.shin_n, this.plan.shin), local(this.body.shin_f, this.plan.shin)] as [P, P], hip = local(torso, 0), want = postureAt(this.place.posture, 0).hip;
     const low = (at[0][1] + at[1][1] - feet[0][1] - feet[1][1]) / 2;
@@ -161,7 +164,7 @@ export class Rider {
   get missed() { return this.riding && this.aloft && (this.flying > 3 || (this.flying > 0.3 && this.vehicle.chassis.getLocalPoint(this.body.torso.getPosition()).y * ART < 250)); }
 
   /** What this rider's feet are doing. */
-  get stance() { const { crank, stroke, kicking, groundLine } = this.vehicle; return { spec: this.place, size: this.plan.size, crank, stroke, kicking, groundLine }; }
+  get stance() { const { crank, lifted, stroke, kicking, groundLine } = this.vehicle; return { spec: this.place, size: this.plan.size, crank, lifted, stroke, kicking, groundLine }; }
 
   /** Moves a hold along the vehicle. Planck has no setter for it, but reads the anchor afresh every step. */
   private static move(j: RevoluteJoint | WheelJoint, to: P) { const a = j.getLocalAnchorA(); a.x = to[0] / ART; a.y = to[1] / ART; }
@@ -169,8 +172,8 @@ export class Rider {
   /** Before each physics step: shift weight, pedal, hold the torso up. */
   step(c: Controls, dt: number) {
     if (!this.riding) { this.loose += dt; if (this.loose < 2.5) this.relax(); return; }
-    { const v = this.body.torso.getLinearVelocity(), k = -0.22 * (1 + 0.5 * c.stance) * this.plan.size ** 2 * v.length(); this.body.torso.applyForceToCenter({ x: v.x * k, y: v.y * k }, true); } // the wind: less of it when tucked down
-    if (this.aloft) { this.fly(c, dt); return; }
+    { const v = this.body.torso.getLinearVelocity(), k = -0.22 * (1 + 0.5 * c.stance) * this.plan.size ** 2 * v.length(); const l = this.vehicle.load(); this.body.torso.applyForce({ x: v.x * k, y: v.y * k }, { x: l.x, y: l.y }, true); } // the wind: less of it when tucked down. It pushes on the middle of everything, or it would turn the vehicle upright like a shuttlecock
+    this.look(); if (this.aloft) { this.fly(c, dt); return; }
     this.lean += clamp(c.lean - this.lean, -5 * dt, 5 * dt); this.stance01 += clamp(c.stance - this.stance01, -6 * dt, 6 * dt);
     const p = postureAt(this.place.posture, this.lean, this.stance01), fade = Math.exp(-dt * 9), { off } = this;
     for (const q of [off.hip, ...off.feet] as [number, number][]) { q[0] *= fade; q[1] *= fade; }
@@ -243,6 +246,13 @@ export class Rider {
     return hip[1] + this.hipShift;
   }
 
+  /** Neck and head bend back or forward to keep the eyes on the way ahead: level on a slope, along the vehicle once it is far over. */
+  private look() {
+    const a = this.vehicle.chassis.getAngle(), [neck, head] = NECK.map((i) => this.joints[i]), bend = Math.PI / 2 + a - 0.7 * Math.sin(a) - this.body.torso.getAngle();
+    const turn = (j: RevoluteJoint, to: number) => j.setMotorSpeed(clamp((clamp(to, j.getLowerLimit(), j.getUpperLimit()) - j.getJointAngle()) * 14, -8, 8));
+    turn(neck, bend * 0.45); turn(head, bend - neck.getJointAngle());
+  }
+
   /** With nothing to hold, the arms are held out for balance: wider in the air. */
   private balance(c: Controls) {
     const air = this.vehicle.wheels.some((w) => this.vehicle.onGround(w)) ? 0 : 1, wave = this.vehicle.kicking * Math.sin(this.vehicle.stroke * 2 * Math.PI) * 30;
@@ -259,7 +269,7 @@ export class Rider {
   }
 
   /** Muscles go slack over the first moments of a fall. */
-  private relax() { const k = Math.exp(-this.loose * 1.6), base = [14, 5, 4, 3, 2, 5, 4, 3, 2]; this.joints.forEach((j, i) => j.setMaxMotorTorque(base[i] * this.plan.size ** 3 * (0.25 + 2 * k))); }
+  private relax() { const k = Math.exp(-this.loose * 1.6), base = [14, 5, 4, 3, 2, 5, 4, 3, 2, 8]; this.joints.forEach((j, i) => j.setMaxMotorTorque(base[i] * this.plan.size ** 3 * (0.25 + 2 * k))); }
 
   /** Off the vehicle, it is solid: to the whole body when it is something to sit inside or stand on, otherwise to the head and torso only. */
   private meetVehicle() {

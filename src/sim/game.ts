@@ -83,9 +83,9 @@ export class Game {
   }
 
   step(input: Controls) {
-    const c = this.rider.riding && !this.finished ? input : { ...REST, brake: this.finished ? 1 : 0 };
+    const c = this.rider.riding && !this.finished ? this.vehicle.settle(input, DT) : { ...REST, brake: this.finished ? 1 : 0 };
     this.vehicle.parked = this.finished; this.vehicle.step(c, DT); for (const r of this.riders) r.step(c, DT);
-    this.world.step(DT, 20, 14);
+    this.level.step(DT); this.world.step(DT, 20, 14);
     if (!this.finished) this.time += DT;
     if (c.eject) this.crash('jumped');
     if (this.knock) this.crash(this.knock.cause);

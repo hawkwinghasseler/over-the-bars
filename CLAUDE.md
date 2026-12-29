@@ -4,11 +4,12 @@ A browser game: TypeScript, Vite, Planck physics, Rigby2D figures. Read `README.
 
 - **No gore.** Spills are slapstick: nothing bleeds, breaks or comes off the rider.
 - **Tune in `src/data`, not in code.**
-- **Use forces.** Don't set a velocity or a spin to get an effect. The deliberate cheats are torques that stand in for the rider's balance: `leanTorque` for pitch, `steady` for keeping tippy things level in the air, the pogo's aim, the unicycle's `assist`, and a jumping skater staying upright.
+- **Use forces.** Don't set a velocity or a spin to get an effect. The one deliberate cheat is `leanTorque`: a twist that only acts while the player leans. **Nothing may right a vehicle by itself**, in the air or on one wheel; a test drops every vehicle tilted to make sure. The pogo and unicycle are held up only until the first input. Both are meant to be hard.
 - **Keep `src/sim` free of drawing and input**, so tests can play the game.
 - **A vehicle is solid once its rider is off it.** `solid: "all"` for things to sit inside or stand on; otherwise only head and torso collide, so limbs don't snag.
 - **Vehicles must feel different.** Two or three axes each, used differently. The inputs keep their meaning everywhere: W/S and A/D shift weight, Shift/Ctrl is the power axis. An input a vehicle has no use for does nothing. Don't give everything a jump. Pogo and unicycle need constant input.
-- **Not every vehicle has to finish every course.** `TOO_MUCH` in the test lists the exceptions.
+- **Not every vehicle has to finish every course**, but every stretch must be possible for something, the bicycle must manage the quarry, and things with a `course` of their own must manage that. No course may ride itself. Check with `npx vite-node test/courses.ts`; `WAYS` in the test lists known ways through.
+- **Courses are places**, not bare ground: a town, a quarry, a scrapyard. Offer a raised road as well as the ground, with 2 m of headroom under it.
 - **Each vehicle has its own rider**, and any adult must fit any vehicle that isn't `closed`. The reach test catches seats and bars that are out of range.
 - **No straight copies from Happy Wheels, and no big vehicles.**
 - **Faces are simple and neutral.** Long hair must be rigged, never a stiff part of the head.

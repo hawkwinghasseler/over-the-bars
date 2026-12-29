@@ -19,13 +19,29 @@ if KIND=='rider':
     J=D['joints'];hip=np.array([J['H'][0],-J['H'][1]],float);V=lambda q:np.array([q[0],-q[1]],float)-hip;OFF=-hip
     H,K,An,S,E,G,N=[V(J[k]) for k in('H','K','An','S','E','G','N')];ln=lambda a,b:np.linalg.norm(b-a)
     bone('hip');J['H']=np.array(J['H'],float);bone('pelvis','hip',H,0,60);bone('torso','hip',H,90,380)
-    k=D.get('k',1);T=lambda p:J['H']+(np.array(p,float)-J['H'])*k;bone('ribs','torso',V(T((288,440))),90,60);bone('belly','torso',V(T((300,612))),90,40);bone('neck','torso',N,90);bone('head','neck',N,90,120);bone('shoulders','torso',S,90)
+    k=D.get('k',1);T=lambda p:J['H']+(np.array(p,float)-J['H'])*k;bone('ribs','torso',V(T((288,440))),90,60);bone('belly','torso',V(T((300,612))),90,40);hk=D.get('headk',1);sk=lambda x,y:N+(np.array((x-312,262-y),float))*k*hk;bone('neck','torso',N,90,48);bone('head','neck',sk(316,214),90,120);bone('shoulders','torso',S,90)
     for s in 'nf':
         bone('thigh_'+s,'hip',H,ang(K-H),ln(H,K));bone('shin_'+s,'thigh_'+s,K,ang(An-K),ln(K,An));bone('foot_'+s,'shin_'+s,An,0,90)
         bone('uarm_'+s,'shoulders',S,ang(E-S),ln(S,E));bone('farm_'+s,'uarm_'+s,E,ang(G-E),ln(E,G))
+    ss=lambda x,a,b:(lambda t:t*t*(3-2*t))(min(1,max(0,(x-a)/(b-a))))
+    def skin(name,part,bn,nx,ny,weigh,color=None):       # a picture on a grid; weigh(x, y down, in the drawing) shares each corner out between bones
+        m=M[part];idx={b['name']:i for i,b in enumerate(bones)};uv=[];vs=[];X=nx+1
+        for j in range(ny+1):
+            for i in range(nx+1):
+                x=m['x']+i/nx*m['w'];y=m['y']+j/ny*m['h'];w={n:q for n,q in weigh(x,y).items() if q>.002};t=sum(w.values());r=[len(w)]
+                for n,q in w.items():o,a=bind[n];l=R(-a)@(V((x,y))-o);r+=[idx[n],rnd(l[0]),rnd(l[1]),round(q/t,5)]
+                uv.append((round(i/nx,5),round(j/ny,5)));vs.append(r)
+        tri=[q for j in range(ny) for i in range(nx) for a in [j*X+i] for q in(a,a+1,a+X,a+1,a+X+1,a+X)]
+        hull=list(range(X))+[j*X+nx for j in range(1,ny+1)]+[ny*X+i for i in range(nx-1,-1,-1)]+[j*X for j in range(ny-1,0,-1)];order=hull+[i for i in range(len(vs)) if i not in set(hull)];new={o:i for i,o in enumerate(order)}
+        s=dict(name=name,bone=bn,attachment=part);color and s.update(color=color);slots.append(s)
+        att[name]={part:dict(type='mesh',uvs=[q for o in order for q in uv[o]],triangles=[new[i] for i in tri],vertices=[q for o in order for q in vs[o]],hull=len(hull),width=m['w'],height=m['h'])}
+    grown=lambda x,y:J['H']+(np.array((x,y))-J['H'])/k      # where a point of a child's drawing is on an adult
     def leg(s,p,c):
         for q in 'of':slot(f'{p}thigh_{q}','thigh_'+s,'thigh_'+q,OFF,c);slot(f'{p}shin_{q}','shin_'+s,'shin_'+q,OFF,c)
-        slot(p+'shoe','foot_'+s,'shoe',OFF,c)
+        if grown(0,M['shoe']['y'])[1]>1370:slot(p+'shoe','foot_'+s,'shoe',OFF,c)
+        else:                                             # a boot: the shaft goes with the shin and bends at the ankle
+            def shaft(x,y):q=1-ss(grown(x,y)[1],1345,1425);return {'shin_'+s:q,'foot_'+s:1-q}
+            skin(p+'shoe','shoe','foot_'+s,6,18,shaft,c)
     def arm(s,p,c):
         for q in 'of':slot(f'{p}uarm_{q}','uarm_'+s,'upperarm_'+q,OFF,c);slot(f'{p}farm_{q}','farm_'+s,'forearm_'+q,OFF,c)
         slot(p+'sleeve','uarm_'+s,'sleeve',OFF,c)
@@ -37,34 +53,24 @@ if KIND=='rider':
         for i in range(len(p)-1):bone(f'{nm}_{i}',par if i==0 else f'{nm}_{i-1}',p[i],ang(p[i+1]-p[i]),ln(p[i],p[i+1]))
         tails.append((nm,p,t['front']))
     def tail(nm,p):
-        m=M[nm];nx,ny=3,16;L=np.r_[0,np.cumsum([ln(a,c) for a,c in zip(p,p[1:])])];idx={b['name']:i for i,b in enumerate(bones)};uv=[];vs=[];n=len(p)-1
-        for j in range(ny+1):
-            for i in range(nx+1):
-                q=V((m['x']+i/nx*m['w'],m['y']+j/ny*m['h']));best=min(range(n),key=lambda k:ln(q,p[k]+(p[k+1]-p[k])*min(1,max(0,np.dot(q-p[k],p[k+1]-p[k])/ln(p[k],p[k+1])**2))))
-                u=min(1,max(0,np.dot(q-p[best],p[best+1]-p[best])/ln(p[best],p[best+1])**2));w={best:1.0}      # blend into the next bone towards each joint
-                if u>.5 and best<n-1:w={best:1.5-u,best+1:u-.5}
-                if u<.5 and best>0:w={best:.5+u,best-1:.5-u}
-                r=[len(w)]
-                for k_,z in w.items():o,a=bind[f'{nm}_{k_}'];l=R(-a)@(q-o);r+=[idx[f'{nm}_{k_}'],rnd(l[0]),rnd(l[1]),round(z,5)]
-                uv.append((i/nx,j/ny));vs.append(r)
-        X=nx+1;tri=[q for j in range(ny) for i in range(nx) for a in [j*X+i] for q in(a,a+1,a+X,a+1,a+X+1,a+X)]
-        hull=list(range(X))+[j*X+nx for j in range(1,ny+1)]+[ny*X+i for i in range(nx-1,-1,-1)]+[j*X for j in range(ny-1,0,-1)];order=hull+[i for i in range(len(vs)) if i not in set(hull)];new={o:i for i,o in enumerate(order)}
-        slots.append(dict(name=nm,bone=f'{nm}_0',attachment=nm));att[nm]={nm:dict(type='mesh',uvs=[round(q,5) for o in order for q in uv[o]],triangles=[new[i] for i in tri],vertices=[q for o in order for q in vs[o]],hull=len(hull),width=m['w'],height=m['h'])}
+        L=[ln(a,c) for a,c in zip(p,p[1:])];n=len(p)-1
+        def near(x,y):                                    # blend into the next bone towards each joint
+            q=V((x,y));u=[min(1,max(0,np.dot(q-p[i],p[i+1]-p[i])/L[i]**2)) for i in range(n)];b=min(range(n),key=lambda i:ln(q,p[i]+(p[i+1]-p[i])*u[i]));t=u[b]
+            w={b:1.5-t,b+1:t-.5} if t>.5 and b<n-1 else {b:.5+t,b-1:.5-t} if t<.5 and b>0 else {b:1};return {f'{nm}_{i}':q for i,q in w.items()}
+        skin(nm,nm,f'{nm}_0',3,16,near)
     for nm,p,front in tails:
         if not front:tail(nm,p)
-    slot('seat_o','pelvis','seat_o',OFF);leg('n','',None);slot('shorts_o','thigh_n','shortsleg_o',OFF);slot('seat_f','pelvis','seat_f',OFF);slot('shorts_f','thigh_n','shortsleg_f',OFF);slot('head','head','head',OFF)
+    slot('seat_o','pelvis','seat_o',OFF);leg('n','',None);slot('shorts_o','thigh_n','shortsleg_o',OFF);slot('seat_f','pelvis','seat_f',OFF);slot('shorts_f','thigh_n','shortsleg_f',OFF);
+    # head and neck are one picture that bends in a narrow column between jaw and collar; chin, hair and helmet stay stiff
+    stiff=D.get('stiff',222)
+    def nape(x,y):
+        x,y=np.array((312,262))+(grown(x,y)-np.array((312,262)))/hk;q=ss(y,stiff,276)*ss(x,262,292)*(1-ss(x,350,372)) if y<276 else 1;return {'neck':q,'head':1-q}
+    skin('head','head','head',14,22,nape)
     # the shirt is a grid that follows ribs, belly, shoulders and pelvis
-    idx={b['name']:i for i,b in enumerate(bones)};m=M['torso'];nx,ny=8,20;W1=nx+1;ss=lambda x,a,b:(lambda t:t*t*(3-2*t))(min(1,max(0,(x-a)/(b-a))));uv=[];vs=[]
-    for j in range(ny+1):
-        for i in range(nx+1):
-            u,v=i/nx,j/ny;x=m['x']+u*m['w'];y=m['y']+v*m['h'];uv.append((round(u,5),round(v,5)))
-            ax,ay=J['H']+(np.array((x,y))-J['H'])/k;w={'ribs':.95*math.exp(-((ay-440)/95)**2),'belly':.9*math.exp(-((ay-612)/62)**2)*ss(ax,215,345),'shoulders':.75*(1-ss(ay,262,350)),'pelvis':.75*ss(ay,632,726)}
-            t=sum(w.values());w={n:q/max(t,1) for n,q in w.items()};w['torso']=max(0,1-sum(w.values()));w=dict(sorted(w.items(),key=lambda q:-q[1])[:4]);t=sum(w.values());w={n:q/t for n,q in w.items() if q/t>.002};t=sum(w.values());r=[len(w)]
-            for k_,q in w.items():o,a=bind[k_];l=R(-a)@(V((x,y))-o);r+=[idx[k_],rnd(l[0]),rnd(l[1]),round(q/t,5)]
-            vs.append(r)
-    tri=[q for j in range(ny) for i in range(nx) for a in [j*W1+i] for q in(a,a+1,a+W1,a+1,a+W1+1,a+W1)]
-    hull=list(range(W1))+[j*W1+nx for j in range(1,ny+1)]+[ny*W1+i for i in range(nx-1,-1,-1)]+[j*W1 for j in range(ny-1,0,-1)];order=hull+[i for i in range(len(vs)) if i not in set(hull)];new={o:i for i,o in enumerate(order)}
-    slots.append(dict(name='torso',bone='torso',attachment='torso'));att['torso']={'torso':dict(type='mesh',uvs=[q for o in order for q in uv[o]],triangles=[new[i] for i in tri],vertices=[q for o in order for q in vs[o]],hull=len(hull),width=m['w'],height=m['h'])}
+    def shirt(x,y):
+        ax,ay=grown(x,y);w={'ribs':.95*math.exp(-((ay-440)/95)**2),'belly':.9*math.exp(-((ay-612)/62)**2)*ss(ax,215,345),'shoulders':.75*(1-ss(ay,262,350)),'pelvis':.75*ss(ay,632,726)}
+        t=sum(w.values());w={n:q/max(t,1) for n,q in w.items()};w['torso']=max(0,1-sum(w.values()));return dict(sorted(w.items(),key=lambda q:-q[1])[:4])
+    skin('torso','torso','torso',8,20,shirt)
     for nm,p,front in tails:
         if front:tail(nm,p)
     arm('n','',None)
