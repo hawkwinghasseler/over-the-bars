@@ -31,7 +31,7 @@ export class Scenery {
     g.level.checkpoints.slice(1).forEach((x, i) => seen(x) && this.flag(x, g.level.heightAt(x), g.checkpoint > i ? '#3f9a5f' : '#f6ead0'));
     if (seen(g.level.finish)) this.finish(g.level.finish, g.level.heightAt(g.level.finish));
     this.ground(g, left, right, cam.y - h / cam.zoom, s.ground);
-    for (const p of g.level.props) if (p.body.isActive() && seen(p.body.getPosition().x)) this.prop(p, s.ground[1]);
+    for (const p of g.level.props) if (p.body.isActive() && seen(p.body.getPosition().x)) this.prop(g, p, s.ground[1]);
     this.splinters = this.splinters.filter((p) => (p.age += dt) < 1.6);
     for (const p of this.splinters) {
       p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.spin * dt;
@@ -61,13 +61,16 @@ export class Scenery {
     path(); c.strokeStyle = INK; c.lineWidth = 0.055; c.stroke();
   }
 
-  private prop({ kind, body, w, h }: Prop, _top: string) {
+  private prop(g: Game, { kind, body, w, h, home }: Prop, _top: string) {
     const { c } = this, p = body.getPosition();
+    if (kind === 'bar') { // the posts stay where they are
+      const y = g.level.heightAt(home.x); c.lineWidth = 0.07; c.strokeStyle = INK; c.beginPath(); c.moveTo(home.x, y); c.lineTo(home.x, home.y + 0.12); c.stroke(); c.lineWidth = 0.035; c.strokeStyle = '#f6ead0'; c.stroke();
+    }
     c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle()); c.lineWidth = 0.035; c.strokeStyle = INK;
     if (kind === 'ramp') {
       c.fillStyle = '#a8713c'; c.beginPath(); for (const q of rampOutline(w, h)) c.lineTo(q.x, q.y); c.closePath(); c.fill(); c.stroke();
-    } else if (kind === 'crate' || kind === 'plank') {
-      c.fillStyle = kind === 'crate' ? '#c98d4e' : '#a8713c'; c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.fill();
+    } else if (kind === 'crate' || kind === 'plank' || kind === 'bar') {
+      c.fillStyle = kind === 'bar' ? '#d6423f' : kind === 'crate' ? '#c98d4e' : '#a8713c'; c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.fill();
       if (kind === 'crate') { c.lineWidth = 0.02; c.beginPath(); const i = w * 0.36; c.rect(-i, -i, i * 2, i * 2); c.moveTo(-i, -i); c.lineTo(i, i); c.stroke(); c.lineWidth = 0.035; }
       c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.stroke();
     } else {

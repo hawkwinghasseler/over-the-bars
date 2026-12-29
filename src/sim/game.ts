@@ -1,7 +1,7 @@
 import { type Body, World } from 'planck';
 import { type BodyPlan } from './bodyplan';
 import { Level, type LevelSpec, type Prop } from './level';
-import { LIMBS, Rider } from './rider';
+import { type Limb, LIMBS, Rider } from './rider';
 import { type Controls, REST, type RiderSpec, type VehicleSpec } from './types';
 import { ART } from './units';
 import { Vehicle } from './vehicle';
@@ -9,15 +9,19 @@ import { Vehicle } from './vehicle';
 export const DT = 1 / 120;
 /** Knock (N s) that breaks a crate. */
 const CRATE = 7;
-export type CrashCause = 'head' | 'body' | 'grip' | 'jumped' | 'fell';
+export type CrashCause = 'head' | 'body' | 'grip' | 'jumped' | 'fell' | 'missed';
 export type GameEvent = { type: 'crash'; cause: CrashCause } | { type: 'thud'; x: number; y: number; force: number; rider: boolean } | { type: 'smash'; x: number; y: number } | { type: 'checkpoint' } | { type: 'finish' };
+
+export interface Member { spec: RiderSpec; plan: BodyPlan }
 
 /** One attempt at a level, with no drawing or input in it, so tests can play it too. */
 export class Game {
   readonly world = new World({ gravity: { x: 0, y: -9.8 }, allowSleep: true });
   readonly level: Level;
   vehicle!: Vehicle;
-  rider!: Rider;
+  /** Everyone aboard; `rider` is the one in charge. */
+  riders: Rider[] = [];
+  get rider() { return this.riders[0]; }
   time = 0;
   crashes = 0;
   checkpoint = 0;
@@ -28,35 +32,38 @@ export class Game {
   private offAt = 0;
   thrown = 0;
   private knock: { cause: CrashCause } | null = null;
-  private limbOf = new Map<Body, string>();
+  private limbOf = new Map<Body, { part: Limb; who: RiderSpec }>();
   private smashed = new Set<Prop>();
 
-  constructor(level: LevelSpec, readonly riderSpec: RiderSpec, readonly vehicleSpec: VehicleSpec, readonly plan: BodyPlan) {
+  constructor(level: LevelSpec, readonly crew: Member[], readonly vehicleSpec: VehicleSpec) {
     this.level = new Level(this.world, level);
     this.world.on('post-solve', (contact, impulse) => {
       const force = impulse.normalImpulses.reduce((a, b) => a + b, 0);
+      for (const q of this.level.props) if (q.kind === 'bar' && (q.body === contact.getFixtureA().getBody() || q.body === contact.getFixtureB().getBody())) q.body.setGravityScale(1); // knocked off its posts
       if (force < 6) return;
-      const a = contact.getFixtureA().getBody(), b = contact.getFixtureB().getBody(), limb = this.limbOf.get(a) ?? this.limbOf.get(b);
+      const a = contact.getFixtureA().getBody(), b = contact.getFixtureB().getBody(), limb = this.limbOf.get(a) ?? this.limbOf.get(b), who = limb?.who ?? crew[0].spec;
       if (force > CRATE) for (const q of this.level.props) if (q.kind === 'crate' && (q.body === a || q.body === b) && this.moving(q.body === a ? b : a)) this.smashed.add(q);
       const at = contact.getWorldManifold(null)?.points[0];
       if (at && force > 25) this.events.push({ type: 'thud', x: at.x, y: at.y, force, rider: !!limb });
-      if (limb === 'head' && force > this.riderSpec.headHit) this.knock = { cause: 'head' };
-      else if (limb === 'torso' && force > this.riderSpec.bodyHit) this.knock ??= { cause: 'body' };
+      if (limb?.part === 'head' && force > who.headHit) this.knock = { cause: 'head' };
+      else if (limb?.part === 'torso' && force > who.bodyHit) this.knock ??= { cause: 'body' };
     });
     this.spawn();
   }
 
   /** Back to the last checkpoint, on the vehicle, standing still. */
   respawn() {
-    for (const b of [...LIMBS.map((l) => this.rider.body[l]), this.vehicle.chassis, ...this.vehicle.wheels.map((w) => w.body)]) this.world.destroyBody(b);
+    for (const b of [...this.riders.flatMap((r) => LIMBS.map((l) => r.body[l])), this.vehicle.chassis, ...this.vehicle.wheels.map((w) => w.body)]) this.world.destroyBody(b);
     this.level.reset(); this.spawn();
   }
   private spawn() {
     const x = this.level.checkpoints[this.checkpoint], w = this.vehicleSpec.wheels;
     const drop = Math.max(...w.map((q) => q.radius - q.at[1])) / ART, ground = Math.max(...w.map((q) => this.level.heightAt(x + q.at[0] / ART)));
     this.vehicle = new Vehicle(this.world, this.vehicleSpec, [x, ground + drop + 0.02]);
-    this.rider = new Rider(this.world, this.riderSpec, this.plan, this.vehicle);
-    this.limbOf = new Map(LIMBS.map((l) => [this.rider.body[l], l]));
+    this.riders = this.crew.map((c, i) => new Rider(this.world, c.spec, c.plan, this.vehicle, i ? this.vehicleSpec.crew![i - 1] : this.vehicleSpec));
+    this.limbOf = new Map(this.riders.flatMap((r) => LIMBS.map((l) => [r.body[l], { part: l, who: r.spec }] as const)));
+    const all = [this.vehicle.chassis, ...this.vehicle.wheels.map((q) => q.body), ...this.limbOf.keys()];
+    this.vehicle.load = () => { let x = 0, y = 0, vx = 0, vy = 0, mass = 0; for (const b of all) { const k = b.getMass(), p = b.getWorldCenter(), v = b.getLinearVelocity(); mass += k; x += p.x * k; y += p.y * k; vx += v.x * k; vy += v.y * k; } return { x: x / mass, y: y / mass, vx: vx / mass, vy: vy / mass, mass }; };
     this.cause = null; this.knock = null; this.thrown = 0;
   }
 
@@ -65,19 +72,21 @@ export class Game {
 
   crash(cause: CrashCause) {
     if (!this.rider.riding || this.finished) return;
-    this.rider.letGo(cause === 'jumped' ? 110 : 0);
+    for (const r of this.riders) r.letGo(cause === 'jumped' ? 110 * r.plan.size ** 2.4 : 0);
     this.crashes++; this.cause = cause; this.offAt = this.focus.x;
     this.events.push({ type: 'crash', cause });
   }
 
   step(input: Controls) {
     const c = this.rider.riding && !this.finished ? input : { ...REST, brake: this.finished ? 1 : 0 };
-    this.vehicle.step(c, DT); this.rider.step(c, DT);
+    const { stance } = this.vehicleSpec, front = stance ? { ...c, stance: 0 } : c;
+    this.vehicle.step(c, DT); this.riders.forEach((r, i) => r.step(i && stance === 'crew' ? { ...front, lean: c.stance } : front, DT));
     this.world.step(DT, 20, 14);
     if (!this.finished) this.time += DT;
     if (c.eject) this.crash('jumped');
     if (this.knock) this.crash(this.knock.cause);
-    if (this.rider.overloaded(DT)) this.crash('grip');
+    if (this.riders.map((r) => r.overloaded(DT)).includes(true)) this.crash('grip');
+    if (this.rider.missed) this.crash('missed');
     this.knock = null;
     for (const q of this.smashed) { const p = q.body.getPosition(); this.events.push({ type: 'smash', x: p.x, y: p.y }); this.level.smash(q); }
     this.smashed.clear();

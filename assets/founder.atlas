@@ -1,0 +1,35 @@
+founder.png
+size: 1024, 2048
+filter: Linear, Linear
+forearm_f
+bounds: 572, 807, 358, 145
+forearm_o
+bounds: 201, 807, 369, 155
+head
+bounds: 2, 502, 205, 303
+seat_f
+bounds: 2, 807, 197, 197
+seat_o
+bounds: 617, 502, 207, 207
+shin_f
+bounds: 362, 2, 115, 439
+shin_o
+bounds: 234, 2, 126, 449
+shoe
+bounds: 699, 1006, 214, 120
+shortsleg_f
+bounds: 418, 502, 197, 249
+shortsleg_o
+bounds: 209, 502, 207, 259
+sleeve
+bounds: 2, 1006, 172, 143
+thigh_f
+bounds: 676, 2, 183, 353
+thigh_o
+bounds: 479, 2, 195, 363
+torso
+bounds: 2, 2, 230, 498
+upperarm_f
+bounds: 443, 1006, 254, 126
+upperarm_o
+bounds: 176, 1006, 265, 136

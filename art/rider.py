@@ -5,8 +5,7 @@ import paint
 from paint import *
 SKIN=(109,178,241)
 LOOKS=dict(
- casual=dict(shirt=(140,109,70),shirt2=(118,88,54),legs=(50,53,54)),
- racer=dict(shirt=(58,178,238),shirt2=(40,142,205),legs=(192,206,212),suit=(58,178,238),trousers=(206,220,226),glove=(52,48,46),boots=.34,helmet=(48,62,214),stripe=(232,240,244)),
+ base=dict(shirt=(140,109,70),shirt2=(118,88,54),legs=(50,53,54)),
 )
 REF,OUTDIR,LOOK=sys.argv[1:4];C=LOOKS[LOOK];BLUE,BLUE2,DARK=C['shirt'],C['shirt2'],C['legs'];paint.start(OUTDIR)
 A=cv2.imread(REF).astype(np.float32);assert A.shape[:2]==(H,W)

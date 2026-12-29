@@ -1,0 +1,35 @@
+clerk.png
+size: 1024, 2048
+filter: Linear, Linear
+forearm_f
+bounds: 2, 1106, 351, 139
+forearm_o
+bounds: 641, 869, 361, 149
+head
+bounds: 213, 502, 208, 323
+seat_f
+bounds: 239, 869, 225, 225
+seat_o
+bounds: 2, 869, 235, 235
+shin_f
+bounds: 466, 2, 137, 450
+shin_o
+bounds: 316, 2, 148, 460
+shoe
+bounds: 595, 1106, 223, 118
+shortsleg_f
+bounds: 660, 502, 225, 264
+shortsleg_o
+bounds: 423, 502, 235, 274
+sleeve
+bounds: 466, 869, 173, 154
+thigh_f
+bounds: 2, 502, 209, 365
+thigh_o
+bounds: 605, 2, 221, 375
+torso
+bounds: 2, 2, 312, 498
+upperarm_f
+bounds: 2, 1247, 228, 109
+upperarm_o
+bounds: 355, 1106, 238, 120

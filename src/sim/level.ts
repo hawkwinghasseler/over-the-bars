@@ -5,16 +5,16 @@ import { setMass } from './vehicle';
 /**
  * A level is a list of pieces laid end to end from left to right, in metres.
  * Ground: flat, slope, hill, kicker (a ramp that ends in a drop), pit, steps, bumps.
- * On the ground at the current spot: crates, seesaw, bridge (spans a pit of its own), log, checkpoint, finish.
+ * On the ground at the current spot: crates, seesaw, bridge (spans a pit of its own), log, hurdle (a loose bar at this height: jump it or knock it off), checkpoint, finish.
  */
 export type Piece =
-  | ['flat', number] | ['slope', number, number] | ['hill', number, number] | ['kicker', number, number]
+  | ['flat', number] | ['slope', number, number] | ['grade', number, number] | ['hill', number, number] | ['kicker', number, number]
   | ['pit', number, number] | ['steps', number, number, number] | ['bumps', number, number, number]
-  | ['crates', number, number, number] | ['seesaw', number] | ['bridge', number, number] | ['log', number]
+  | ['crates', number, number, number] | ['seesaw', number] | ['bridge', number, number] | ['log', number] | ['hurdle', number]
   | ['checkpoint'] | ['finish'];
 export interface LevelSpec { name: string; blurb: string; sky: [string, string]; hills: [string, string]; ground: [string, string]; pieces: Piece[] }
 
-export interface Prop { kind: 'crate' | 'plank' | 'ramp' | 'log' | 'pivot'; body: Body; w: number; h: number; home: { x: number; y: number; a: number } }
+export interface Prop { kind: 'bar' | 'crate' | 'plank' | 'ramp' | 'log' | 'pivot'; body: Body; w: number; h: number; home: { x: number; y: number; a: number } }
 export const START = 6;
 /** A seesaw's plank: thin at the ends, so small wheels can roll on. */
 export const rampOutline = (w: number, h: number) => [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, -h / 2 + 0.015], [w / 2 - 0.7, h / 2], [-w / 2 + 0.7, h / 2], [-w / 2, -h / 2 + 0.015]].map(([x, y]) => ({ x, y }));
@@ -36,6 +36,7 @@ export class Level {
       const at = { x, y };
       switch (p[0]) {
         case 'flat': to(x + p[1], y); break;
+        case 'grade': to(x + p[1], y + p[2]); break;
         case 'slope': curve(p[1], (t) => p[2] * t * t * (3 - 2 * t)); break;
         case 'hill': curve(p[1], (t) => p[2] * Math.sin(Math.PI * t) ** 2); break;
         case 'kicker': curve(p[1], (t) => p[2] * t * t); to(x + 0.05, y - p[2]); break;
@@ -44,6 +45,7 @@ export class Level {
         case 'bumps': for (let i = 0; i < p[1]; i++) curve(p[2], (t) => p[3] * Math.sin(Math.PI * t) ** 2); break;
         case 'crates': later.push(() => { for (let c = 0; c < p[1]; c++) for (let r = 0; r < p[2]; r++) this.add('crate', at.x + (c + 0.5) * p[3] * 1.02, at.y + (r + 0.5) * p[3], p[3], p[3], 14); }); break;
         case 'log': later.push(() => this.add('log', at.x, at.y + p[1] * 0.4, p[1] * 2, p[1] * 2, 0)); break;
+        case 'hurdle': later.push(() => { const b = this.add('bar', at.x, at.y + p[1], 0.07, 0.07, 300); b.setGravityScale(0); b.setAwake(false); }); break;
         case 'seesaw': later.push(() => this.seesaw(at.x + p[1] / 2, at.y, p[1])); to(x + p[1], y); break;
         case 'bridge': later.push(() => this.bridge(at.x, at.y, p[1], p[2])); to(x + 0.1, y - 6); to(x + p[1] - 0.2, y); to(x + 0.1, y + 6); break;
         case 'checkpoint': this.checkpoints.push(x); break;
@@ -72,7 +74,7 @@ export class Level {
 
   /** Puts crates, planks and logs back where they started. */
   reset() {
-    for (const { body, home } of this.props) { body.setActive(true); body.setTransform(home, home.a); body.setLinearVelocity({ x: 0, y: 0 }); body.setAngularVelocity(0); body.setAwake(true); }
+    for (const { kind, body, home } of this.props) { body.setActive(true); body.setTransform(home, home.a); body.setLinearVelocity({ x: 0, y: 0 }); body.setAngularVelocity(0); body.setAwake(kind !== 'bar'); if (kind === 'bar') body.setGravityScale(0); }
   }
 
   private add(kind: Prop['kind'], x: number, y: number, w: number, h: number, density: number) {
@@ -93,7 +95,7 @@ export class Level {
   }
   private bridge(x: number, y: number, len: number, count: number) {
     const w = len / count; let last = this.ground;
-    for (let i = 0; i < count; i++) { const plank = this.add('plank', x + (i + 0.5) * w, y - 0.07, w * 0.98, 0.12, 160); this.hinge(last, plank, x + i * w, y - 0.07); last = plank; }
+    for (let i = 0; i < count; i++) { const plank = this.add('plank', x + (i + 0.5) * w, y - 0.07, w, 0.12, 160); this.hinge(last, plank, x + i * w, y - 0.07); last = plank; }
     this.hinge(last, this.ground, x + len, y - 0.07);
   }
 }

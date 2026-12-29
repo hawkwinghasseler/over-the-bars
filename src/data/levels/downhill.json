@@ -1,0 +1,7 @@
+{
+  "name": "Down the Drain", "blurb": "Downhill all the way. No engine needed, brakes advised.",
+  "sky": ["#dcd3ea", "#f0c9b8"], "hills": ["#a894bd", "#7f6c99"], "ground": ["#3b3547", "#8fb86a"],
+  "pieces": [["flat", 5], ["grade", 32, -3], ["bumps", 3, 5, 0.3], ["grade", 14, -1], ["hill", 14, 1.2], ["grade", 10, -1], ["crates", 2, 1, 0.35], ["grade", 6, -0.4], ["checkpoint"],
+    ["grade", 26, -2.6], ["kicker", 6, 0.7], ["grade", 24, -2.4], ["hurdle", 0.4], ["grade", 16, -1.2], ["slope", 18, 1.6], ["grade", 10, -0.6], ["checkpoint"],
+    ["grade", 30, -3.2], ["slope", 14, -3], ["kicker", 6, 1], ["pit", 3, 3], ["grade", 24, -1.6], ["bumps", 3, 6, 0.4], ["grade", 16, -1], ["finish"]]
+}

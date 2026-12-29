@@ -2,8 +2,9 @@ import { DEG, type P, rot } from './units';
 
 interface RigBone { name: string; parent?: string; x?: number; y?: number; rotation?: number; length?: number }
 export interface RigData { bones: RigBone[] }
-export interface BodyPlan { thigh: number; shin: number; uarm: number; farm: number; /** Shoulder and neck from the hip, along the torso. */ shoulder: P; neck: P; /** Angle between shin and foot as drawn. */ footRest: number }
+export interface BodyPlan { thigh: number; shin: number; uarm: number; farm: number; /** Shoulder and neck from the hip, along the torso. */ shoulder: P; neck: P; /** Angle between shin and foot as drawn. */ footRest: number; /** Size next to an adult. */ size: number }
 
+const ADULT_SHIN = 365.04;
 /** Reads a rider's proportions from the rig, so the physics always matches the drawing. */
 export function bodyPlan(rig: RigData): BodyPlan {
   const world = new Map<string, { o: P; a: number; length: number }>();
@@ -14,7 +15,7 @@ export function bodyPlan(rig: RigData): BodyPlan {
   const get = (n: string) => { const w = world.get(n); if (!w) throw new Error(`The rider rig has no bone called ${n}`); return w; };
   const torso = get('torso'), local = (n: string) => rot([get(n).o[0] - torso.o[0], get(n).o[1] - torso.o[1]], -torso.a);
   return {
-    thigh: get('thigh_n').length, shin: get('shin_n').length, uarm: get('uarm_n').length, farm: get('farm_n').length,
+    size: get('shin_n').length / ADULT_SHIN, thigh: get('thigh_n').length, shin: get('shin_n').length, uarm: get('uarm_n').length, farm: get('farm_n').length,
     shoulder: local('uarm_n'), neck: local('neck'), footRest: get('foot_n').a - get('shin_n').a,
   };
 }

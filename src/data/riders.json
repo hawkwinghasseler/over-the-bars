@@ -1,4 +1,17 @@
 {
-  "casual": { "name": "Weekend Dave", "art": "casual", "blurb": "T-shirt, shorts, no helmet.", "headHit": 16, "bodyHit": 130, "grip": 1 },
-  "racer": { "name": "Number 9", "art": "racer", "blurb": "Full-face helmet. Takes a harder knock and holds on tighter.", "headHit": 40, "bodyHit": 170, "grip": 1.25 }
+  "casual": {"name": "Weekend Dave", "art": "casual", "blurb": "Popped out for milk.", "headHit": 16, "bodyHit": 130, "grip": 1},
+  "racer": {"name": "Number 9", "art": "racer", "blurb": "Has broken everything twice. Hard to shake off.", "headHit": 40, "bodyHit": 170, "grip": 1.25},
+  "skater": {"name": "Kick-Push Keisha", "art": "skater", "blurb": "Bends her knees. You should too.", "headHit": 18, "bodyHit": 140, "grip": 1.1},
+  "founder": {"name": "Anton", "art": "founder", "blurb": "Disrupting the pavement.", "headHit": 16, "bodyHit": 120, "grip": 1},
+  "nineties": {"name": "Radical Rick", "art": "nineties", "blurb": "It is still 1999 somewhere.", "headHit": 16, "bodyHit": 130, "grip": 1.05},
+  "commuter": {"name": "Meeting-at-Nine Monique", "art": "commuter", "blurb": "Heels, handbag, no time for this.", "headHit": 16, "bodyHit": 125, "grip": 1.1},
+  "pedaller": {"name": "Pippa", "art": "pedaller", "blurb": "Up front, steering, not listening.", "headHit": 26, "bodyHit": 130, "grip": 1.1},
+  "stoker": {"name": "Big Stavros", "art": "stoker", "blurb": "On the back, doing all the work.", "headHit": 26, "bodyHit": 150, "grip": 1.05},
+  "gent": {"name": "Sir Barnaby Fetlock", "art": "gent", "blurb": "A gentleman never dabs the brake.", "headHit": 18, "bodyHit": 130, "grip": 1},
+  "clerk": {"name": "Gary from Accounts", "art": "clerk", "blurb": "Out of the office. Quite a long way out.", "headHit": 15, "bodyHit": 135, "grip": 0.95},
+  "gran": {"name": "Nana Bounce", "art": "gran", "blurb": "Curlers in, slippers on.", "headHit": 22, "bodyHit": 120, "grip": 1.15},
+  "mime": {"name": "Le Philippe", "art": "mime", "blurb": "Would rather not talk about it.", "headHit": 16, "bodyHit": 120, "grip": 1},
+  "bather": {"name": "Clive", "art": "bather", "blurb": "Only got out to answer the door.", "headHit": 16, "bodyHit": 150, "grip": 1},
+  "shark": {"name": "Fin", "art": "shark", "blurb": "Captain. Age nine.", "headHit": 30, "bodyHit": 90, "grip": 1},
+  "colander": {"name": "Milo", "art": "colander", "blurb": "Has a cape, so it is probably fine.", "headHit": 30, "bodyHit": 90, "grip": 1}
 }

@@ -18,8 +18,8 @@ FAR='B9B9BFFF'
 if KIND=='rider':
     J=D['joints'];hip=np.array([J['H'][0],-J['H'][1]],float);V=lambda q:np.array([q[0],-q[1]],float)-hip;OFF=-hip
     H,K,An,S,E,G,N=[V(J[k]) for k in('H','K','An','S','E','G','N')];ln=lambda a,b:np.linalg.norm(b-a)
-    bone('hip');bone('pelvis','hip',H,0,60);bone('torso','hip',H,90,380)
-    bone('ribs','torso',V((288,440)),90,60);bone('belly','torso',V((300,612)),90,40);bone('neck','torso',N,90);bone('head','neck',N,90,120);bone('shoulders','torso',S,90)
+    bone('hip');J['H']=np.array(J['H'],float);bone('pelvis','hip',H,0,60);bone('torso','hip',H,90,380)
+    k=D.get('k',1);T=lambda p:J['H']+(np.array(p,float)-J['H'])*k;bone('ribs','torso',V(T((288,440))),90,60);bone('belly','torso',V(T((300,612))),90,40);bone('neck','torso',N,90);bone('head','neck',N,90,120);bone('shoulders','torso',S,90)
     for s in 'nf':
         bone('thigh_'+s,'hip',H,ang(K-H),ln(H,K));bone('shin_'+s,'thigh_'+s,K,ang(An-K),ln(K,An));bone('foot_'+s,'shin_'+s,An,0,90)
         bone('uarm_'+s,'shoulders',S,ang(E-S),ln(S,E));bone('farm_'+s,'uarm_'+s,E,ang(G-E),ln(E,G))
@@ -30,26 +30,73 @@ if KIND=='rider':
         for q in 'of':slot(f'{p}uarm_{q}','uarm_'+s,'upperarm_'+q,OFF,c);slot(f'{p}farm_{q}','farm_'+s,'forearm_'+q,OFF,c)
         slot(p+'sleeve','uarm_'+s,'sleeve',OFF,c)
     arm('f','far_',FAR);leg('f','far_',FAR);slot('far_shorts_o','thigh_f','shortsleg_o',OFF);slot('far_shorts_f','thigh_f','shortsleg_f',OFF,'C8C8CCFF')
+    # hair and capes: a chain of bones the game swings, bending one mesh
+    tails=[]
+    for n,t in enumerate(D.get('tails',[])):
+        p=[V(q) for q in t['path']];nm=t['part'];par=t['parent']
+        for i in range(len(p)-1):bone(f'{nm}_{i}',par if i==0 else f'{nm}_{i-1}',p[i],ang(p[i+1]-p[i]),ln(p[i],p[i+1]))
+        tails.append((nm,p,t['front']))
+    def tail(nm,p):
+        m=M[nm];nx,ny=3,16;L=np.r_[0,np.cumsum([ln(a,c) for a,c in zip(p,p[1:])])];idx={b['name']:i for i,b in enumerate(bones)};uv=[];vs=[];n=len(p)-1
+        for j in range(ny+1):
+            for i in range(nx+1):
+                q=V((m['x']+i/nx*m['w'],m['y']+j/ny*m['h']));best=min(range(n),key=lambda k:ln(q,p[k]+(p[k+1]-p[k])*min(1,max(0,np.dot(q-p[k],p[k+1]-p[k])/ln(p[k],p[k+1])**2))))
+                u=min(1,max(0,np.dot(q-p[best],p[best+1]-p[best])/ln(p[best],p[best+1])**2));w={best:1.0}      # blend into the next bone towards each joint
+                if u>.5 and best<n-1:w={best:1.5-u,best+1:u-.5}
+                if u<.5 and best>0:w={best:.5+u,best-1:.5-u}
+                r=[len(w)]
+                for k_,z in w.items():o,a=bind[f'{nm}_{k_}'];l=R(-a)@(q-o);r+=[idx[f'{nm}_{k_}'],rnd(l[0]),rnd(l[1]),round(z,5)]
+                uv.append((i/nx,j/ny));vs.append(r)
+        X=nx+1;tri=[q for j in range(ny) for i in range(nx) for a in [j*X+i] for q in(a,a+1,a+X,a+1,a+X+1,a+X)]
+        hull=list(range(X))+[j*X+nx for j in range(1,ny+1)]+[ny*X+i for i in range(nx-1,-1,-1)]+[j*X for j in range(ny-1,0,-1)];order=hull+[i for i in range(len(vs)) if i not in set(hull)];new={o:i for i,o in enumerate(order)}
+        slots.append(dict(name=nm,bone=f'{nm}_0',attachment=nm));att[nm]={nm:dict(type='mesh',uvs=[round(q,5) for o in order for q in uv[o]],triangles=[new[i] for i in tri],vertices=[q for o in order for q in vs[o]],hull=len(hull),width=m['w'],height=m['h'])}
+    for nm,p,front in tails:
+        if not front:tail(nm,p)
     slot('seat_o','pelvis','seat_o',OFF);leg('n','',None);slot('shorts_o','thigh_n','shortsleg_o',OFF);slot('seat_f','pelvis','seat_f',OFF);slot('shorts_f','thigh_n','shortsleg_f',OFF);slot('head','head','head',OFF)
     # the shirt is a grid that follows ribs, belly, shoulders and pelvis
     idx={b['name']:i for i,b in enumerate(bones)};m=M['torso'];nx,ny=8,20;W1=nx+1;ss=lambda x,a,b:(lambda t:t*t*(3-2*t))(min(1,max(0,(x-a)/(b-a))));uv=[];vs=[]
     for j in range(ny+1):
         for i in range(nx+1):
             u,v=i/nx,j/ny;x=m['x']+u*m['w'];y=m['y']+v*m['h'];uv.append((round(u,5),round(v,5)))
-            w={'ribs':.95*math.exp(-((y-440)/95)**2),'belly':.9*math.exp(-((y-612)/62)**2)*ss(x,215,345),'shoulders':.75*(1-ss(y,262,350)),'pelvis':.75*ss(y,632,726)}
-            t=sum(w.values());w={k:q/max(t,1) for k,q in w.items()};w['torso']=max(0,1-sum(w.values()));w=dict(sorted(w.items(),key=lambda q:-q[1])[:4]);t=sum(w.values());w={k:q/t for k,q in w.items() if q/t>.002};t=sum(w.values());r=[len(w)]
-            for k,q in w.items():o,a=bind[k];l=R(-a)@(V((x,y))-o);r+=[idx[k],rnd(l[0]),rnd(l[1]),round(q/t,5)]
+            ax,ay=J['H']+(np.array((x,y))-J['H'])/k;w={'ribs':.95*math.exp(-((ay-440)/95)**2),'belly':.9*math.exp(-((ay-612)/62)**2)*ss(ax,215,345),'shoulders':.75*(1-ss(ay,262,350)),'pelvis':.75*ss(ay,632,726)}
+            t=sum(w.values());w={n:q/max(t,1) for n,q in w.items()};w['torso']=max(0,1-sum(w.values()));w=dict(sorted(w.items(),key=lambda q:-q[1])[:4]);t=sum(w.values());w={n:q/t for n,q in w.items() if q/t>.002};t=sum(w.values());r=[len(w)]
+            for k_,q in w.items():o,a=bind[k_];l=R(-a)@(V((x,y))-o);r+=[idx[k_],rnd(l[0]),rnd(l[1]),round(q/t,5)]
             vs.append(r)
     tri=[q for j in range(ny) for i in range(nx) for a in [j*W1+i] for q in(a,a+1,a+W1,a+1,a+W1+1,a+W1)]
     hull=list(range(W1))+[j*W1+nx for j in range(1,ny+1)]+[ny*W1+i for i in range(nx-1,-1,-1)]+[j*W1 for j in range(ny-1,0,-1)];order=hull+[i for i in range(len(vs)) if i not in set(hull)];new={o:i for i,o in enumerate(order)}
     slots.append(dict(name='torso',bone='torso',attachment='torso'));att['torso']={'torso':dict(type='mesh',uvs=[q for o in order for q in uv[o]],triangles=[new[i] for i in tri],vertices=[q for o in order for q in vs[o]],hull=len(hull),width=m['w'],height=m['h'])}
+    for nm,p,front in tails:
+        if front:tail(nm,p)
     arm('n','',None)
     def ease(ks):
         for a,c in zip(ks,ks[1:]):dt=c['time']-a['time'];a['curve']=[q for f in a if f not in('time','curve') for q in(rnd(a['time']+dt*.42),a[f],rnd(a['time']+dt*.58),c[f])]
         return ks
     env=[(0,0),(1.7,1),(3.5,0),(4,0)];late=[(0,0),(.15,0),(1.95,1),(3.6,0),(4,0)]
-    tr=lambda x,y,e=env:ease([dict(time=t,x=rnd(x*v),y=rnd(y*v)) for t,v in e]);sc=lambda x,y:ease([dict(time=t,x=rnd(1+(x-1)*v),y=rnd(1+(y-1)*v)) for t,v in env])
+    tr=lambda x,y,e=env:ease([dict(time=t,x=rnd(x*v*k),y=rnd(y*v*k)) for t,v in e]);sc=lambda x,y:ease([dict(time=t,x=rnd(1+(x-1)*v),y=rnd(1+(y-1)*v)) for t,v in env])
     anims['breathe']={'bones':{'ribs':{'translate':tr(11,-12),'scale':sc(1.03,1.18)},'belly':{'translate':tr(2,-15,late)},'shoulders':{'translate':tr(20,5)},'neck':{'translate':tr(13,2)}}}
+elif KIND in('penny','unicycle','tandem'):
+    # pedals come in pairs; the front (or only) pair is crank, a second pair is crank2
+    wf,wr,L=dict(penny=((0,0),(-622,-350),118),unicycle=((0,0),None,95),tandem=((475,52),(-1025,52),118))[KIND];sets=[('',(0,0))]+([('2',(-690,0))] if KIND=='tandem' else [])
+    bone('chassis');wr and bone('wheel_r','chassis',wr);bone('wheel_f','chassis',wf)
+    for n,o in sets:bone('crank'+n,'chassis',o);bone('pedal_n'+n,'crank'+n,(o[0]+L,0));bone('pedal_f'+n,'crank'+n,(o[0]-L,0));slot('far_pedal'+n,'pedal_f'+n,'pedal',(o[0]-L,0));slot('far_crank'+n,'crank'+n,'crank',o,FAR,180)
+    if KIND=='unicycle':slot('wheel_f','wheel_f','wheel')
+    else:slot('wheel_r','wheel_r','wheel_r' if KIND=='penny' else 'wheel',wr);slot('wheel_f','wheel_f','wheel_f' if KIND=='penny' else 'wheel',wf)
+    for n in dict(penny=('frame','saddle','bars','grip','fork'),unicycle=('saddle','frame'),tandem=('chain','saddle','frame','bars','grip'))[KIND]:slot(n,'chassis',n)
+    for n,o in sets:
+        if KIND=='tandem':slot('chainring'+n,'crank'+n,'chainring',o)
+        slot('pedal'+n,'pedal_n'+n,'pedal',(o[0]+L,0));slot('crank'+n,'crank'+n,'crank',o)
+elif KIND=='pogo':
+    bone('chassis');bone('wheel_f','chassis',(28,-300));bone('axle_f','chassis',(28,-300));slot('rod','axle_f','rod',(28,-300));slot('spring','axle_f','spring',(28,-276));slot('frame','chassis','frame');slot('grip','chassis','grip')
+elif KIND in('chair','tub','trolley','soapbox'):
+    # over_ slots are drawn in front of the riders
+    xr,xf,y=dict(chair=(-236,236,-60),tub=(-400,400,-60),trolley=(-300,330,-330),soapbox=(-400,410,-50))[KIND];bone('chassis');bone('wheel_r','chassis',(xr,y));bone('wheel_f','chassis',(xf,y));under,front=dict(chair=(('base','back','seat'),('arm',)),tub=(('back',),('legs','front')),trolley=(('far','frame'),('near',)),soapbox=(('back',),('legs','front')))[KIND]
+    W=lambda p:[slot(p+w,w,'wheel',(x,y)) for w,x in(('wheel_r',xr),('wheel_f',xf))]
+    if KIND=='chair':W('')
+    if KIND=='trolley':W('')
+    for n in under:slot(n,'chassis',n)
+    if KIND in('tub','soapbox'):slot('over_legs','chassis','legs');W('over_');slot('over_front','chassis','front')
+    else:
+        for n in front:slot('over_'+n,'chassis',n)
 elif KIND=='bicycle':
     bone('chassis');bone('wheel_r','chassis',(-335,52));bone('wheel_f','chassis',(475,52));bone('crank','chassis');bone('pedal_n','crank',(118,0));bone('pedal_f','crank',(-118,0))
     slot('far_pedal','pedal_f','pedal',(-118,0));slot('far_crank','crank','crank',color=FAR,flip=180)

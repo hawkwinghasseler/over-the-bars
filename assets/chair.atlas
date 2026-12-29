@@ -1,0 +1,13 @@
+chair.png
+size: 1024, 1024
+filter: Linear, Linear
+arm
+bounds: 682, 2, 283, 240
+back
+bounds: 563, 2, 117, 464
+base
+bounds: 2, 2, 559, 652
+seat
+bounds: 81, 656, 432, 72
+wheel
+bounds: 2, 656, 77, 77

@@ -1,0 +1,11 @@
+soapbox.png
+size: 2048, 1024
+filter: Linear, Linear
+back
+bounds: 2, 2, 1157, 647
+front
+bounds: 2, 651, 1039, 221
+legs
+bounds: 2, 874, 851, 121
+wheel
+bounds: 1043, 651, 221, 221

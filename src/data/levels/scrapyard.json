@@ -1,7 +1,7 @@
 {
   "name": "Scrapyard", "blurb": "Seesaws, logs and a drop that wants you to lean back.",
   "sky": ["#cfe3e6", "#9fc3c9"], "hills": ["#7fa3a3", "#5c7f86"], "ground": ["#2f3a40", "#8fae5a"],
-  "pieces": [["flat", 18], ["log", 0.1], ["flat", 6], ["log", 0.14], ["flat", 8], ["seesaw", 7], ["flat", 10],
+  "pieces": [["flat", 18], ["log", 0.1], ["flat", 6], ["log", 0.12], ["flat", 8], ["seesaw", 7], ["flat", 6], ["hurdle", 0.4], ["flat", 4],
     ["checkpoint"], ["flat", 6], ["slope", 14, 3], ["flat", 8], ["slope", 11, -3], ["flat", 5], ["bumps", 4, 4, 0.3], ["flat", 10], ["crates", 3, 1, 0.35], ["flat", 14],
     ["checkpoint"], ["flat", 8], ["kicker", 7, 1.7], ["flat", 4], ["crates", 4, 1, 0.4], ["flat", 20], ["seesaw", 8], ["flat", 8], ["slope", 12, 2.5], ["flat", 8], ["finish"]]
 }

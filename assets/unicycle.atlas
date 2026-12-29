@@ -1,0 +1,13 @@
+unicycle.png
+size: 1024, 1024
+filter: Linear, Linear
+crank
+bounds: 861, 2, 127, 32
+frame
+bounds: 2, 2, 87, 508
+pedal
+bounds: 2, 512, 102, 30
+saddle
+bounds: 594, 2, 265, 73
+wheel
+bounds: 91, 2, 501, 501

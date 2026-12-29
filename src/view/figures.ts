@@ -1,7 +1,7 @@
 import { AnimationState, atlasLookup, type Lookup, parseAtlas, Pose, readSkeletonJson, type Skeleton, type Track, WebGLRenderer } from '../../vendor/rigby2d/index.js';
 import type { RigData } from '../sim/bodyplan';
 import type { Game } from '../sim/game';
-import { footTilt } from '../sim/rider';
+import { footTilt, type Rider } from '../sim/rider';
 import { ART, clamp, DEG, mix } from '../sim/units';
 
 const rigs = import.meta.glob<RigData>('../../assets/*.json', { eager: true, import: 'default' });
@@ -14,27 +14,65 @@ class Figure {
   readonly pose: Pose;
   readonly state = new AnimationState();
   private index: Map<string, number>;
-  private far: boolean[];
+  /** Drawn behind everything, in the middle, or in front of the riders. */
+  private layer: number[];
+  readonly tails: Tail[];
+  breath: Track | null = null;
+  puff = 0;
+  foot: [number, number] = [0, 0];
   constructor(readonly sk: Skeleton, private textures: Lookup) {
     this.pose = new Pose(sk);
     this.index = new Map(sk.bones.map((b, i) => [b.name, i]));
-    this.far = sk.slots.map((s) => s.name.startsWith('far_'));
+    this.layer = sk.slots.map((s) => (s.name.startsWith('far_') ? 0 : s.name.startsWith('over_') ? 2 : 1));
+    this.tails = [0, 1, 2].filter((n) => this.has(`tail${n}_0`)).map((n) => new Tail(this, `tail${n}`));
   }
   has(name: string) { return this.index.has(name); }
   bone(name: string) { return this.pose.local[this.index.get(name)!]; }
   turn(name: string, radians: number) { this.bone(name).rotation = radians / DEG; }
-  draw(r: WebGLRenderer, far: boolean) { r.drawSkeleton(this.sk, this.pose, this.textures, { skip: (i) => this.far[i] !== far }); }
+  /** Where a bone starts and which way it points, after the pose is worked out. */
+  placed(name: string) { const w = this.pose.world[this.index.get(name)!], o = w.apply([0, 0]), x = w.apply([1, 0]); return { o, angle: Math.atan2(x[1] - o[1], x[0] - o[0]) }; }
+  draw(r: WebGLRenderer, layer: number) { r.drawSkeleton(this.sk, this.pose, this.textures, { skip: (i) => this.layer[i] !== layer }); }
+}
+
+/** Hair or a cape: a chain of points dragged along by its root. For looks only; it never pushes the rider. */
+class Tail {
+  private names: string[] = [];
+  private lengths: number[] = [];
+  private pts: { x: number; y: number; px: number; py: number }[] = [];
+  private rest: number[] = [];
+  constructor(private f: Figure, name: string) {
+    for (let i = 0; f.has(`${name}_${i}`); i++) { this.names.push(`${name}_${i}`); this.lengths.push(f.sk.bones.find((b) => b.name === `${name}_${i}`)!.length ?? 60); }
+  }
+  /** `stiff` pulls it back to how it was drawn, against gravity and wind. */
+  swing(dt: number, stiff: number) {
+    const { f, names, lengths } = this;
+    if (!this.rest.length) { f.pose.reset(f.sk); f.pose.updateWorld(f.sk); this.rest = names.map((n) => f.placed(n).angle); return; }
+    const root = f.placed(names[0]).o, last = this.pts[0];
+    if (!last || Math.hypot(root[0] - last.x, root[1] - last.y) > 700) { // first frame, or back at a checkpoint
+      let [x, y] = root; this.pts = [{ x, y, px: x, py: y }]; lengths.forEach((l, i) => { x += Math.cos(this.rest[i]) * l; y += Math.sin(this.rest[i]) * l; this.pts.push({ x, y, px: x, py: y }); });
+    }
+    const n = 4, h = Math.max(dt, 1e-4) / n, from = { x: this.pts[0].x, y: this.pts[0].y };
+    for (let s = 1; s <= n && dt > 0; s++) {
+      const p0 = this.pts[0]; p0.x = mix(from.x, root[0], s / n); p0.y = mix(from.y, root[1], s / n);
+      this.pts.forEach((p, i) => {
+        if (!i) return;
+        const vx = (p.x - p.px) * Math.exp(-3.2 * h), vy = (p.y - p.py) * Math.exp(-3.2 * h), a = this.rest[i - 1], q = this.pts[i - 1], l = lengths[i - 1];
+        p.px = p.x; p.py = p.y; p.x += vx + (q.x + Math.cos(a) * l - p.x) * stiff * h * h; p.y += vy - 9.8 * ART * h * h + (q.y + Math.sin(a) * l - p.y) * stiff * h * h;
+      });
+      for (let k = 0; k < 6; k++) this.pts.forEach((p, i) => { if (!i) return; const q = this.pts[i - 1], dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1, e = (d - lengths[i - 1]) / d; if (i === 1) { p.x -= dx * e; p.y -= dy * e; } else { p.x -= (dx * e) / 2; p.y -= (dy * e) / 2; q.x += (dx * e) / 2; q.y += (dy * e) / 2; } });
+    }
+    let parent = f.placed(names[0]).angle - f.bone(names[0]).rotation * DEG;
+    names.forEach((bone, i) => { const a = Math.atan2(this.pts[i + 1].y - this.pts[i].y, this.pts[i + 1].x - this.pts[i].x); f.turn(bone, a - parent); parent = a; });
+  }
+  settle() { this.pts = []; }
 }
 
 /** Draws the rider and vehicle. The physics says where every limb is; Rigby2D bends the shirt and adds the breathing. */
 export class Figures {
   private renderer: WebGLRenderer;
   private loaded = new Map<string, Promise<Figure>>();
-  private rider: Figure | null = null;
+  private riders: Figure[] = [];
   private vehicle: Figure | null = null;
-  private breath: Track | null = null;
-  private puff = 0;
-  private foot: [number, number] = [0, 0];
   private key = '';
 
   constructor(private gl: WebGL2RenderingContext) { this.renderer = new WebGLRenderer(gl); }
@@ -53,22 +91,24 @@ export class Figures {
     return f;
   }
 
-  async use(riderArt: string, vehicleArt: string) {
-    const key = (this.key = `${riderArt}/${vehicleArt}`);
-    this.rider = this.vehicle = null; // draw nothing until the new pair is loaded: the old rig may lack its bones
-    const [rider, vehicle] = await Promise.all([this.load(riderArt), this.load(vehicleArt)]);
+  async use(riderArts: string[], vehicleArt: string) {
+    const key = (this.key = `${riderArts}/${vehicleArt}`);
+    this.riders = []; this.vehicle = null; // draw nothing until all of it is loaded: the old rig may lack its bones
+    const [vehicle, ...riders] = await Promise.all([vehicleArt, ...riderArts].map((art) => this.load(art)));
     if (this.key !== key) return;
-    this.rider = rider; this.vehicle = vehicle;
-    this.breath = rider.state.setAnimation(rider.sk, 1, 'breathe', true);
+    this.riders = riders; this.vehicle = vehicle;
+    for (const f of riders) { f.breath = f.state.setAnimation(f.sk, 1, 'breathe', true); for (const t of f.tails) t.settle(); }
   }
 
   draw(g: Game, width: number, height: number, camera: { x: number; y: number; zoom: number }, dt: number) {
-    const { gl, renderer: r, rider, vehicle } = this;
+    const { gl, renderer: r, riders, vehicle } = this;
     gl.viewport(0, 0, width, height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    if (!rider || !vehicle) return;
-    this.poseVehicle(vehicle, g); this.poseRider(rider, g, dt);
+    if (!vehicle || riders.length !== g.riders.length) return;
+    this.poseVehicle(vehicle, g); riders.forEach((f, i) => this.poseRider(f, g, g.riders[i], dt));
     r.begin(width, height, { x: camera.x * ART, y: camera.y * ART, zoom: camera.zoom / ART });
-    vehicle.draw(r, true); rider.draw(r, true); vehicle.draw(r, false); rider.draw(r, false);
+    vehicle.draw(r, 0); for (const f of riders) f.draw(r, 0);
+    vehicle.draw(r, 1); for (const f of [...riders].reverse()) f.draw(r, 1);
+    vehicle.draw(r, 2);
     r.end();
   }
 
@@ -82,26 +122,29 @@ export class Figures {
       if (w.spec.bone === 'wheel_f' && f.has('axle_f')) { const a = f.bone('axle_f'); a.x = b.x; a.y = b.y; }
       if (w.spec.drive && f.has('swing')) { const s = f.bone('swing'); f.turn('swing', Math.atan2(p.y * ART - s.y, p.x * ART - s.x) - Math.atan2(w.spec.at[1] - s.y, w.spec.at[0] - s.x)); }
     }
-    if (f.has('crank')) { f.turn('crank', v.crank); f.turn('pedal_n', -v.crank - 0.2); f.turn('pedal_f', -v.crank - 0.2); }
+    for (const n of ['', '2']) if (f.has('crank' + n)) { f.turn('crank' + n, v.crank); f.turn('pedal_n' + n, -v.crank - 0.2); f.turn('pedal_f' + n, -v.crank - 0.2); }
     f.pose.updateWorld(f.sk);
   }
 
-  private poseRider(f: Figure, g: Game, dt: number) {
-    const b = g.rider.body, o = b.torso.getPosition(), a = (n: keyof typeof b) => b[n].getAngle(), torso = a('torso'), riding = g.rider.riding;
-    this.puff += clamp(g.vehicle.effort - this.puff, -dt * 0.08, dt * 0.15);
-    if (this.breath) { this.breath.timeScale = 1 + this.puff * 2; this.breath.alpha = 0.5 + this.puff * 0.35; }
+  private poseRider(f: Figure, g: Game, rider: Rider, dt: number) {
+    const b = rider.body, o = b.torso.getPosition(), a = (n: keyof typeof b) => b[n].getAngle(), torso = a('torso'), riding = rider.riding;
+    f.puff += clamp(g.vehicle.effort - f.puff, -dt * 0.08, dt * 0.15);
+    if (f.breath) { f.breath.timeScale = 1 + f.puff * 2; f.breath.alpha = 0.5 + f.puff * 0.35; }
     f.state.update(f.sk, dt); f.state.apply(f.sk, f.pose);
     const hip = f.bone('hip'); hip.x = o.x * ART; hip.y = o.y * ART;
     f.turn('torso', torso); f.turn('pelvis', (torso - Math.PI / 2) * 0.5); f.turn('head', a('head') - torso);
-    const tilt = footTilt(g.vehicle);
+    const tilt = footTilt(rider.stance);
     (['n', 'f'] as const).forEach((s, i) => {
       f.turn(`thigh_${s}`, a(`thigh_${s}`)); f.turn(`shin_${s}`, a(`shin_${s}`) - a(`thigh_${s}`));
       f.turn(`uarm_${s}`, a(`uarm_${s}`) - torso); f.turn(`farm_${s}`, a(`farm_${s}`) - a(`uarm_${s}`));
       // While riding, the foot follows the pedal or deck; off them it goes back to how it was drawn.
-      const rest = g.rider.plan.footRest;
-      this.foot[i] = riding ? g.vehicle.chassis.getAngle() + tilt[i] - a(`shin_${s}`) : mix(this.foot[i], rest, Math.min(1, dt * 4));
-      f.turn(`foot_${s}`, this.foot[i]);
+      const rest = rider.plan.footRest;
+      f.foot[i] = riding ? g.vehicle.chassis.getAngle() + tilt[i] - a(`shin_${s}`) : mix(f.foot[i], rest, Math.min(1, dt * 4));
+      f.turn(`foot_${s}`, f.foot[i]);
     });
+    f.pose.updateWorld(f.sk);
+    if (!f.tails.length) return;
+    for (const t of f.tails) t.swing(Math.min(dt, 0.05), 22);
     f.pose.updateWorld(f.sk);
   }
 }

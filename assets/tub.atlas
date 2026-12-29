@@ -1,0 +1,11 @@
+tub.png
+size: 2048, 2048
+filter: Linear, Linear
+back
+bounds: 2, 2, 1198, 904
+front
+bounds: 2, 908, 1217, 502
+legs
+bounds: 2, 1412, 843, 143
+wheel
+bounds: 1221, 908, 261, 261

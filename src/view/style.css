@@ -4,10 +4,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e9b98a; col
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #figures { pointer-events: none; }
 [hidden] { display: none !important; }
-#menu { position: fixed; inset: 0 auto 0 0; width: min(400px, 100%); padding: 22px 28px; background: var(--paper); border-right: 5px solid var(--ink); overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+#menu { position: fixed; inset: 0 auto 0 0; width: min(400px, 100%); padding: 16px 28px; background: var(--paper); border-right: 5px solid var(--ink); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
 h1 { margin: 0; font-size: 36px; line-height: 1; font-weight: 900; letter-spacing: -0.02em; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-legend { font-weight: 800; padding: 0; margin-bottom: 6px; }
+legend { font-weight: 800; padding: 0; margin-bottom: 4px; }
 label { display: block; position: relative; padding: 6px 12px 7px 40px; border-radius: 8px; cursor: pointer; }
 label + label { margin-top: 2px; }
 label:hover { background: #ecdcb8; }
@@ -16,11 +16,18 @@ label input { position: absolute; left: 13px; top: 10px; width: 16px; height: 16
 label b { display: block; }
 label span { display: block; font-size: 14px; line-height: 1.3; }
 #vehicles { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-#vehicles label { margin: 0; padding-left: 36px; }
-#vehicles input { left: 11px; }
+#vehicles label { margin: 0; padding: 4px 6px 5px 32px; font-size: 15px; }
+#vehicles input { left: 9px; top: 7px; }
 #vehicles span { display: none; }
-#about { margin: 6px 12px 0; font-size: 14px; line-height: 1.3; min-height: 2.6em; }
+#about, #who { margin: 6px 12px 0; font-size: 14px; line-height: 1.3; min-height: 2.6em; }
+#who { min-height: 1.3em; }
+legend label { padding: 0; }
+legend label:hover { background: none; }
+select { font: inherit; font-weight: 700; width: 100%; padding: 6px 8px; border: 3px solid var(--ink); border-radius: 8px; background: #fffaf0; color: var(--ink); }
+select:disabled { opacity: 1; background: none; border-color: transparent; appearance: none; }
 button { font: inherit; font-size: 20px; font-weight: 800; padding: 9px; border: 3px solid var(--ink); border-radius: 10px; background: var(--red); color: #fff; cursor: pointer; }
+#levels label:not(:has(:checked)) span { display: none; }
+#menu button { position: sticky; bottom: 0; margin-top: auto; flex: none; }
 button:hover { background: #bb3431; }
 :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 #hud p { position: fixed; margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,35 @@
+shark.png
+size: 1024, 1024
+filter: Linear, Linear
+forearm_f
+bounds: 2, 549, 229, 89
+forearm_o
+bounds: 708, 335, 240, 100
+head
+bounds: 362, 2, 174, 281
+seat_f
+bounds: 449, 335, 139, 139
+seat_o
+bounds: 143, 335, 149, 149
+shin_f
+bounds: 269, 2, 91, 290
+shin_o
+bounds: 165, 2, 102, 300
+shoe
+bounds: 294, 335, 153, 148
+shortsleg_f
+bounds: 2, 335, 139, 212
+shortsleg_o
+bounds: 770, 2, 149, 222
+sleeve
+bounds: 590, 335, 116, 101
+thigh_f
+bounds: 660, 2, 108, 244
+thigh_o
+bounds: 538, 2, 120, 254
+torso
+bounds: 2, 2, 161, 331
+upperarm_f
+bounds: 394, 549, 148, 67
+upperarm_o
+bounds: 233, 549, 159, 79

@@ -9,13 +9,24 @@ A side-on physics game in the spirit of Happy Wheels and the old Trials games. P
 
 | Key | Does |
 |---|---|
-| Up / W | Go |
-| Down / S | Brake, then reverse |
+| Up, Down | Power and brake |
 | Left, Right / A, D | Lean back, forward |
-| Space | Hop: hold to crouch, let go to spring (boards and scooters) |
-| E | Jump off |
+| W, S (or Space) | Stand tall, crouch. Letting go of a crouch is a spring, on things light enough to jump. |
+| E | Bail out |
 | R / Enter | Try again from the last checkpoint |
 | Esc | Menu |
+
+Every vehicle uses those three axes in its own way, and the bottom of the screen says how. The ones that differ most:
+
+- **Boards:** crouch and let go, and the rider jumps alone while the board rolls on underneath. Lean back as you let go and the board comes along.
+- **Pogo stick:** no power keys. Aim the stick in the air, crouch, and let go just as it lands to bounce higher.
+- **Unicycle:** pedal and lean to stay under yourself. Holding one key down is a fall.
+- **Tandem:** W and S lean the rider at the back.
+- **Shopping trolley:** W and S aim the leaf blower, which is weak.
+- **Office chair:** shuffling the feet barely moves it on the flat, so it wants a hill too.
+- **Bathtub and soapbox racer:** a brake and nothing else. They need a hill.
+
+Not every vehicle can finish every course.
 
 ## How it works
 
@@ -30,10 +41,10 @@ The rider is a ragdoll the whole time. Riding is a few extra joints: a sprung se
 | `vendor/rigby2d` | Rigby2D's web runtime. |
 | `test` | `ride.test.ts` for the physics; `node test/browser.mjs` plays the real page in hidden Edge. |
 
-**Measurements.** Physics is in metres, kilograms and newtons. Positions on riders and vehicles are in art units: 800 to a metre, y up, measured from the pedals or foot pegs.
+**Measurements.** Physics is in metres, kilograms and newtons. Positions on riders and vehicles are in art units: 800 to a metre, y up, measured from the vehicle's own origin.
 
 ## Adding things
 
 - **A course:** add a file to `src/data/levels`. It is a list of pieces laid end to end; `src/sim/level.ts` lists them all.
-- **A vehicle:** add it to `src/data/vehicles.json`, draw it in `art/vehicles.py`, give it bones in `art/rigs.py`, and add it to `art/build.sh`. Every rider can ride it straight away. In the data, `feet` is `pedals`, `pegs` or `deck`; `grip: null` means no handlebars, so the arms balance instead; `engine.kick` makes it foot-powered; `hop` lets it jump; `legs` sets how a standing rider's knees soak up landings (`npx vite-node test/drop.ts` measures it).
-- **A rider:** a new look over the same body is an entry in `LOOKS` in `art/rider.py`. A new body needs its own side-view drawing and cut lines. The physics reads limb lengths from the rig.
+- **A vehicle:** add it to `src/data/vehicles.json`, draw it in `art/vehicles.py`, give it bones in `art/rigs.py`, and add it to `art/build.sh`. Give it a `rider` of its own; other adults can be swapped in. `src/sim/types.ts` explains every field. The ones that make a vehicle feel different: `engine` (motor, `kick`, `thrust`, `pogo`, `unicycle`), `hop` (can it jump, with or without the rider), `stance` (what W and S do), `crew` (more riders), `closed` (only its own riders fit), `only` (a short list of who fits), `course` (the one to suggest). `grip: null` means no handlebars, so the arms balance instead; `legs` sets how a standing rider's knees soak up landings (`npx vite-node test/drop.ts` measures it).
+- **A rider:** add an entry to `PEOPLE` in `art/crew.py` (clothes, skin, hair, size), a head to one of the sheets in `art/src`, a line in `art/build.sh`, and the rider to `src/data/riders.json`. `bash art/build.sh gran pogo` rebuilds only those two. Long hair and capes are bone chains (`TAILS` in `art/people.py`) that swing in the game. The physics reads limb lengths from the rig.

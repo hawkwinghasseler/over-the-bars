@@ -1,0 +1,11 @@
+trolley.png
+size: 2048, 2048
+filter: Linear, Linear
+far
+bounds: 1130, 2, 912, 432
+frame
+bounds: 2, 2, 1126, 843
+near
+bounds: 2, 847, 912, 432
+wheel
+bounds: 916, 847, 111, 111

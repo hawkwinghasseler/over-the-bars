@@ -1,0 +1,35 @@
+bather.png
+size: 1024, 2048
+filter: Linear, Linear
+forearm_f
+bounds: 2, 1382, 373, 159
+forearm_o
+bounds: 2, 1210, 383, 170
+head
+bounds: 616, 571, 220, 324
+seat_f
+bounds: 255, 957, 241, 241
+seat_o
+bounds: 2, 957, 251, 251
+shin_f
+bounds: 485, 2, 149, 442
+shin_o
+bounds: 324, 2, 159, 453
+shoe
+bounds: 649, 1382, 218, 121
+shortsleg_f
+bounds: 193, 571, 241, 377
+shortsleg_o
+bounds: 636, 2, 251, 387
+sleeve
+bounds: 498, 957, 172, 179
+thigh_f
+bounds: 436, 571, 178, 373
+thigh_o
+bounds: 2, 571, 189, 384
+torso
+bounds: 2, 2, 320, 567
+upperarm_f
+bounds: 377, 1382, 270, 156
+upperarm_o
+bounds: 387, 1210, 281, 166

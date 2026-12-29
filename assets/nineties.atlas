@@ -1,0 +1,35 @@
+nineties.png
+size: 1024, 2048
+filter: Linear, Linear
+forearm_f
+bounds: 281, 1043, 369, 155
+forearm_o
+bounds: 391, 828, 379, 165
+head
+bounds: 2, 520, 194, 306
+seat_f
+bounds: 2, 828, 213, 213
+seat_o
+bounds: 638, 520, 223, 223
+shin_f
+bounds: 432, 2, 145, 454
+shin_o
+bounds: 274, 2, 156, 464
+shoe
+bounds: 2, 1202, 214, 120
+shortsleg_f
+bounds: 423, 520, 213, 257
+shortsleg_o
+bounds: 198, 520, 223, 268
+sleeve
+bounds: 217, 828, 172, 169
+thigh_f
+bounds: 791, 2, 199, 369
+thigh_o
+bounds: 579, 2, 210, 379
+torso
+bounds: 2, 2, 270, 516
+upperarm_f
+bounds: 652, 1043, 266, 147
+upperarm_o
+bounds: 2, 1043, 277, 157

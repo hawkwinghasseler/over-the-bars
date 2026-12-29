@@ -2,7 +2,7 @@
 import { REST } from '../src/sim/types';
 import { course, play, VEHICLES } from './helpers';
 for (const v of Object.keys(VEHICLES) as (keyof typeof VEHICLES)[]) for (const height of [0.5, 1, 2, 3]) {
-  const g = play(course(['flat', 60]), 'casual', v), parts = [g.vehicle.chassis, ...g.vehicle.wheels.map((w) => w.body), ...Object.values(g.rider.body)];
+  const g = play(course(['flat', 60]), '', v), parts = [g.vehicle.chassis, ...g.vehicle.wheels.map((w) => w.body), ...Object.values(g.rider.body)];
   const hip = () => g.vehicle.chassis.getLocalPoint(g.rider.body.torso.getPosition()).y;
   for (let i = 0; i < 240; i++) g.step(REST);
   const rest = hip(); let low = rest, seat = 0, high = 0, landed = false;

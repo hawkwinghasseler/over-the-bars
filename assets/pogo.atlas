@@ -1,0 +1,11 @@
+pogo.png
+size: 512, 1024
+filter: Linear, Linear
+frame
+bounds: 2, 2, 227, 856
+grip
+bounds: 370, 2, 107, 43
+rod
+bounds: 231, 2, 67, 443
+spring
+bounds: 300, 2, 68, 232

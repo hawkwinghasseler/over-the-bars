@@ -1,0 +1,292 @@
+{
+  "skeleton": {
+    "hash": "",
+    "x": -1271,
+    "y": -195,
+    "width": 1993,
+    "height": 886,
+    "images": "./images/",
+    "spine": "4.2.0"
+  },
+  "bones": [
+    {
+      "name": "chassis"
+    },
+    {
+      "name": "wheel_r",
+      "parent": "chassis",
+      "x": -1025,
+      "y": 52
+    },
+    {
+      "name": "wheel_f",
+      "parent": "chassis",
+      "x": 475,
+      "y": 52
+    },
+    {
+      "name": "crank",
+      "parent": "chassis"
+    },
+    {
+      "name": "pedal_n",
+      "parent": "crank",
+      "x": 118
+    },
+    {
+      "name": "pedal_f",
+      "parent": "crank",
+      "x": -118
+    },
+    {
+      "name": "crank2",
+      "parent": "chassis",
+      "x": -690
+    },
+    {
+      "name": "pedal_n2",
+      "parent": "crank2",
+      "x": 118
+    },
+    {
+      "name": "pedal_f2",
+      "parent": "crank2",
+      "x": -118
+    }
+  ],
+  "slots": [
+    {
+      "name": "far_pedal",
+      "bone": "pedal_f",
+      "attachment": "pedal"
+    },
+    {
+      "name": "far_crank",
+      "bone": "crank",
+      "color": "b9b9bfff",
+      "attachment": "crank"
+    },
+    {
+      "name": "far_pedal2",
+      "bone": "pedal_f2",
+      "attachment": "pedal"
+    },
+    {
+      "name": "far_crank2",
+      "bone": "crank2",
+      "color": "b9b9bfff",
+      "attachment": "crank"
+    },
+    {
+      "name": "wheel_r",
+      "bone": "wheel_r",
+      "attachment": "wheel"
+    },
+    {
+      "name": "wheel_f",
+      "bone": "wheel_f",
+      "attachment": "wheel"
+    },
+    {
+      "name": "chain",
+      "bone": "chassis",
+      "attachment": "chain"
+    },
+    {
+      "name": "saddle",
+      "bone": "chassis",
+      "attachment": "saddle"
+    },
+    {
+      "name": "frame",
+      "bone": "chassis",
+      "attachment": "frame"
+    },
+    {
+      "name": "bars",
+      "bone": "chassis",
+      "attachment": "bars"
+    },
+    {
+      "name": "grip",
+      "bone": "chassis",
+      "attachment": "grip"
+    },
+    {
+      "name": "chainring",
+      "bone": "crank",
+      "attachment": "chainring"
+    },
+    {
+      "name": "pedal",
+      "bone": "pedal_n",
+      "attachment": "pedal"
+    },
+    {
+      "name": "crank",
+      "bone": "crank",
+      "attachment": "crank"
+    },
+    {
+      "name": "chainring2",
+      "bone": "crank2",
+      "attachment": "chainring"
+    },
+    {
+      "name": "pedal2",
+      "bone": "pedal_n2",
+      "attachment": "pedal"
+    },
+    {
+      "name": "crank2",
+      "bone": "crank2",
+      "attachment": "crank"
+    }
+  ],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "far_pedal": {
+          "pedal": {
+            "x": 1,
+            "y": -1,
+            "width": 102,
+            "height": 30
+          }
+        },
+        "far_crank": {
+          "crank": {
+            "x": -60,
+            "y": 1,
+            "rotation": 180,
+            "width": 150,
+            "height": 32
+          }
+        },
+        "far_pedal2": {
+          "pedal": {
+            "x": 1,
+            "y": -1,
+            "width": 102,
+            "height": 30
+          }
+        },
+        "far_crank2": {
+          "crank": {
+            "x": -60,
+            "y": 1,
+            "rotation": 180,
+            "width": 150,
+            "height": 32
+          }
+        },
+        "wheel_r": {
+          "wheel": {
+            "x": 0.5,
+            "y": -0.5,
+            "width": 493,
+            "height": 493
+          }
+        },
+        "wheel_f": {
+          "wheel": {
+            "x": 0.5,
+            "y": -0.5,
+            "width": 493,
+            "height": 493
+          }
+        },
+        "chain": {
+          "chain": {
+            "x": -511.5,
+            "y": 10,
+            "width": 1037,
+            "height": 142
+          }
+        },
+        "saddle": {
+          "saddle": {
+            "x": -537.5,
+            "y": 475,
+            "width": 897,
+            "height": 62
+          }
+        },
+        "frame": {
+          "frame": {
+            "x": -273.5,
+            "y": 248.5,
+            "width": 1529,
+            "height": 535
+          }
+        },
+        "bars": {
+          "bars": {
+            "x": -51,
+            "y": 571.5,
+            "width": 824,
+            "height": 233
+          }
+        },
+        "grip": {
+          "grip": {
+            "x": -83,
+            "y": 671,
+            "width": 788,
+            "height": 40
+          }
+        },
+        "chainring": {
+          "chainring": {
+            "x": 0.5,
+            "y": -0.5,
+            "width": 113,
+            "height": 113
+          }
+        },
+        "pedal": {
+          "pedal": {
+            "x": 1,
+            "y": -1,
+            "width": 102,
+            "height": 30
+          }
+        },
+        "crank": {
+          "crank": {
+            "x": 60,
+            "y": -1,
+            "width": 150,
+            "height": 32
+          }
+        },
+        "chainring2": {
+          "chainring": {
+            "x": 0.5,
+            "y": -0.5,
+            "width": 113,
+            "height": 113
+          }
+        },
+        "pedal2": {
+          "pedal": {
+            "x": 1,
+            "y": -1,
+            "width": 102,
+            "height": 30
+          }
+        },
+        "crank2": {
+          "crank": {
+            "x": 60,
+            "y": -1,
+            "width": 150,
+            "height": 32
+          }
+        }
+      }
+    }
+  ],
+  "animations": {}
+}

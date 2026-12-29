@@ -1,0 +1,35 @@
+commuter.png
+size: 1024, 2048
+filter: Linear, Linear
+forearm_f
+bounds: 591, 851, 357, 144
+forearm_o
+bounds: 221, 851, 368, 154
+head
+bounds: 2, 524, 219, 325
+seat_f
+bounds: 2, 851, 217, 217
+seat_o
+bounds: 671, 524, 227, 227
+shin_f
+bounds: 394, 2, 109, 437
+shin_o
+bounds: 272, 2, 120, 447
+shoe
+bounds: 697, 1070, 223, 123
+shortsleg_f
+bounds: 452, 524, 217, 259
+shortsleg_o
+bounds: 223, 524, 227, 269
+sleeve
+bounds: 2, 1070, 172, 141
+thigh_f
+bounds: 720, 2, 201, 351
+thigh_o
+bounds: 505, 2, 213, 361
+torso
+bounds: 2, 2, 268, 520
+upperarm_f
+bounds: 442, 1070, 253, 124
+upperarm_o
+bounds: 176, 1070, 264, 134

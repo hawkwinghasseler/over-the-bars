@@ -3,7 +3,7 @@ import vehiclesData from './data/vehicles.json';
 import { bodyPlan } from './sim/bodyplan';
 import { type CrashCause, DT, Game } from './sim/game';
 import type { LevelSpec } from './sim/level';
-import type { Controls, RiderSpec, VehicleSpec } from './sim/types';
+import { type Controls, crewOf, type RiderSpec, type VehicleSpec } from './sim/types';
 import { mix } from './sim/units';
 import { Figures, rigData } from './view/figures';
 import { type Camera, Scenery } from './view/scenery';
@@ -16,14 +16,16 @@ const gl = front.getContext('webgl2', { alpha: true, premultipliedAlpha: true, a
 if (!gl) { document.body.textContent = 'This game needs WebGL 2. Try a current Chrome, Edge or Firefox.'; throw new Error('no WebGL 2'); }
 const scenery = new Scenery(scene.getContext('2d')!), figures = new Figures(gl);
 
-const choice = { rider: 'casual', vehicle: 'bicycle', level: 'quarry' };
+/** `rider` empty means the vehicle's own. */
+const choice = { rider: '', vehicle: 'bicycle', level: 'quarry' };
 let game!: Game, playing = false, noteUntil = 0;
 const camera: Camera = { x: 0, y: 0, zoom: 80 };
 
+const CHILDREN = new Set(Object.values(vehicles).filter((v) => v.closed).flatMap((v) => [v.rider, ...(v.crew ?? []).map((c) => c.rider)]));
 function start() {
-  const r = riders[choice.rider], v = vehicles[choice.vehicle];
-  game = new Game(levels[choice.level], r, v, bodyPlan(rigData(r.art)));
-  void figures.use(r.art, v.art);
+  const v = vehicles[choice.vehicle], crew = crewOf(v, choice.rider).map((id) => ({ spec: riders[id], plan: bodyPlan(rigData(riders[id].art)) }));
+  game = new Game(levels[choice.level], crew, v);
+  void figures.use(crew.map((c) => c.spec.art), v.art);
   camera.x = game.focus.x; camera.y = game.focus.y; note.hidden = true;
 }
 function options(box: string, name: keyof typeof choice, all: Record<string, { name: string; blurb: string }>) {
@@ -34,13 +36,22 @@ function options(box: string, name: keyof typeof choice, all: Record<string, { n
     label.append(input, b, span); $(box).append(label);
   }
 }
-options('riders', 'rider', riders); options('vehicles', 'vehicle', vehicles); options('levels', 'level', levels);
-const about = () => { $('about').textContent = vehicles[choice.vehicle].blurb; };
-$('vehicles').addEventListener('change', about); about();
-function show(open: boolean) { playing = !open; menu.hidden = !open; $('hud').hidden = open; note.hidden = true; $('hop').hidden = !vehicles[choice.vehicle].hop; if (open) menu.querySelector('button')!.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); start(); }
+options('vehicles', 'vehicle', vehicles); options('levels', 'level', levels);
+const pick = $<HTMLSelectElement>('rider');
+/** The rider list for the chosen vehicle, its own rider first. */
+function about() {
+  const v = vehicles[choice.vehicle], own = [v.rider, ...(v.crew ?? []).map((c) => c.rider)], fits = v.closed ? [] : v.only ? v.only.filter((id) => id !== v.rider) : Object.keys(riders).filter((id) => id !== v.rider && !CHILDREN.has(id));
+  $('about').textContent = v.blurb; choice.rider = '';
+  if (v.course) { choice.level = v.course; for (const i of $('levels').querySelectorAll('input')) i.checked = i.value === v.course; }
+  pick.replaceChildren(new Option(own.map((id) => riders[id].name).join(' and '), ''), ...fits.map((id) => new Option(riders[id].name, id))); pick.disabled = v.closed === true; who();
+}
+function who() { $('who').textContent = riders[choice.rider || vehicles[choice.vehicle].rider].blurb; }
+pick.addEventListener('change', () => { choice.rider = pick.value; who(); start(); });
+$('vehicles').addEventListener('change', () => { about(); start(); }); about();
+function show(open: boolean) { playing = !open; menu.hidden = !open; $('hud').hidden = open; note.hidden = true; $('keys').textContent = `${vehicles[choice.vehicle].keys} · E bail out · R retry · Esc menu`; if (open) menu.querySelector('button')!.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); start(); }
 menu.addEventListener('submit', (e) => { e.preventDefault(); show(false); });
 
-const CAUSE: Record<CrashCause, string> = { head: 'Landed on your head', body: 'Took it in the ribs', grip: 'Shaken loose', jumped: 'Jumped clear', fell: 'Gone' };
+const CAUSE: Record<CrashCause, string> = { head: 'Landed on your head', body: 'Took it in the ribs', grip: 'Shaken loose', jumped: 'Jumped clear', fell: 'Gone', missed: 'Missed the board' };
 function say(title: string, text: string, seconds = Infinity) { note.querySelector('strong')!.textContent = title; note.querySelector('span')!.textContent = text; note.hidden = false; noteUntil = performance.now() + seconds * 1000; }
 
 const keys = new Set<string>();
@@ -57,15 +68,17 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-const controls = (): Controls => ({
-  throttle: held('ArrowUp', 'KeyW') ? 1 : 0, brake: held('ArrowDown', 'KeyS') ? 1 : 0,
-  lean: (held('ArrowRight', 'KeyD') ? 1 : 0) - (held('ArrowLeft', 'KeyA') ? 1 : 0), hop: held('Space'), eject: jump,
-});
+const pair = (minus: boolean, plus: boolean) => (plus ? 1 : 0) - (minus ? 1 : 0);
+/** Arrows are power and lean, W and S are the legs. With nothing to power, Up and Down are the legs as well. */
+const controls = (): Controls => {
+  const up = held('ArrowUp'), down = held('ArrowDown'), legs = !!vehicles[choice.vehicle].engine.pogo;
+  return { throttle: up && !legs ? 1 : 0, brake: down && !legs ? 1 : 0, lean: pair(held('ArrowLeft', 'KeyA'), held('ArrowRight', 'KeyD')), stance: pair(held('KeyS', 'Space') || (legs && down), held('KeyW') || (legs && up)), eject: jump };
+};
 
 function frame(dt: number, input: Controls) {
   // The menu shows the chosen rider parked at the start.
   const steps = Math.round(dt / DT);
-  for (let i = 0; i < steps; i++) { game.step(playing ? { ...input, eject: input.eject && i === 0 } : { throttle: 0, brake: 0, lean: 0, hop: false, eject: false }); }
+  for (let i = 0; i < steps; i++) { game.step(playing ? { ...input, eject: input.eject && i === 0 } : { throttle: 0, brake: 0, lean: 0, stance: 0, eject: false }); }
   for (const e of game.drain()) {
     if (e.type === 'thud') scenery.puff(e.x, e.y, e.force);
     else if (e.type === 'smash') scenery.smash(e.x, e.y, game.vehicle.speed);
