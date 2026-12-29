@@ -1,0 +1,122 @@
+{
+  "skeleton": {
+    "hash": "",
+    "x": -727,
+    "y": -386,
+    "width": 1194,
+    "height": 879,
+    "images": "./images/",
+    "spine": "4.2.0"
+  },
+  "bones": [
+    {
+      "name": "chassis"
+    },
+    {
+      "name": "wheel_r",
+      "parent": "chassis",
+      "x": -300,
+      "y": -330
+    },
+    {
+      "name": "wheel_f",
+      "parent": "chassis",
+      "x": 330,
+      "y": -330
+    },
+    {
+      "name": "blower",
+      "parent": "chassis",
+      "x": -400,
+      "y": 170
+    }
+  ],
+  "slots": [
+    {
+      "name": "wheel_r",
+      "bone": "wheel_r",
+      "attachment": "wheel"
+    },
+    {
+      "name": "wheel_f",
+      "bone": "wheel_f",
+      "attachment": "wheel"
+    },
+    {
+      "name": "far",
+      "bone": "chassis",
+      "attachment": "far"
+    },
+    {
+      "name": "frame",
+      "bone": "chassis",
+      "attachment": "frame"
+    },
+    {
+      "name": "blower",
+      "bone": "blower",
+      "attachment": "blower"
+    },
+    {
+      "name": "over_near",
+      "bone": "chassis",
+      "attachment": "near"
+    }
+  ],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "wheel_r": {
+          "wheel": {
+            "x": 0.5,
+            "y": -0.5,
+            "width": 111,
+            "height": 111
+          }
+        },
+        "wheel_f": {
+          "wheel": {
+            "x": 0.5,
+            "y": -0.5,
+            "width": 111,
+            "height": 111
+          }
+        },
+        "far": {
+          "far": {
+            "x": 11,
+            "y": 199,
+            "width": 912,
+            "height": 432
+          }
+        },
+        "frame": {
+          "frame": {
+            "x": -82,
+            "y": 71.5,
+            "width": 962,
+            "height": 843
+          }
+        },
+        "blower": {
+          "blower": {
+            "x": -113.5,
+            "y": 0.5,
+            "width": 427,
+            "height": 217
+          }
+        },
+        "over_near": {
+          "near": {
+            "x": 11,
+            "y": 199,
+            "width": 912,
+            "height": 432
+          }
+        }
+      }
+    }
+  ],
+  "animations": {}
+}

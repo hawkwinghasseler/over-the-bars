@@ -1,30 +1,59 @@
 import { type Body, CircleShape, type Fixture, PolygonShape, RevoluteJoint, type Shape, WheelJoint, type World } from 'planck';
 import { type BodyPlan, reachFor } from './bodyplan';
-import { type Controls, HIT, type Posture, type RiderSpec } from './types';
+import { type Controls, HIT, type Legs, type Place, type Posture, type Postures, type RiderSpec } from './types';
 import { add, ART, clamp, DEG, mix, type P, rot, wrap } from './units';
 import { box, setMass, springJoint, type Vehicle } from './vehicle';
 
-export const LIMBS = ['torso', 'head', 'thigh_n', 'shin_n', 'uarm_n', 'farm_n', 'thigh_f', 'shin_f', 'uarm_f', 'farm_f'] as const;
+export const LIMBS = ['torso', 'neck', 'head', 'thigh_n', 'shin_n', 'uarm_n', 'farm_n', 'thigh_f', 'shin_f', 'uarm_f', 'farm_f'] as const;
 export type Limb = (typeof LIMBS)[number];
-const MASS: Record<string, number> = { torso: 38, head: 5.5, thigh: 8, shin: 4.5, uarm: 2.2, farm: 1.8 };
+const MASS: Record<string, number> = { torso: 38, neck: 1.2, head: 4.3, thigh: 8, shin: 4.5, uarm: 2.2, farm: 1.8 };
+/** Shoulder and elbow of each arm in `joints`. */
+const ARMS = [[3, 4], [7, 8]] as const;
+/** Hip and knee of each leg. */
+const LEGS = [[1, 2], [5, 6]] as const;
+/** Neck and head in `joints`. */
+const NECK = [0, 9] as const;
 /** How far each joint can turn, in degrees, measured from its parent. */
-const RANGE: Record<string, [number, number]> = { neck: [-40, 45], hip: [-215, -35], knee: [-150, 2], shoulder: [-235, 20], elbow: [-2, 150] };
-/** The legs as a spring (N/m, N s/m). `sag` is how far the rider's weight settles it, `travel` how far it folds before going stiff. */
-const LEGS = { spring: 13000, damping: 1500, sag: 0.045, travel: 0.13 };
+const RANGE: Record<string, [number, number]> = { neck: [-30, 42], head: [-35, 45], hip: [-215, -35], knee: [-150, 2], shoulder: [-235, 20], elbow: [-2, 150] };
+/** Legs of a seated rider, and the weight (N) they carry at rest. */
+const SEATED: Legs = { spring: 13000, give: 1500, brace: Infinity, rise: 1500, travel: 0.13, fold: 0 }, WEIGHT = 585;
+/** Seconds pushing off, seconds tucked, how fast the legs straighten in art units a second, and their stiffness (N/m) while pushing. */
+const HOP = { push: 0.16, tuck: 0.45, speed: 3000, stiff: 39000 };
+/** How far above standing the hips rise to meet a landing, in art units. */
+const REACH = 40;
 /** Ankle as seen from the pedal under the ball of the foot, and how the foot is held on it. */
 const ANKLE: P = [-78, 105], TOE_DOWN = -12 * DEG;
 
-export const ankleAt = (pedal: P): P => add(pedal, rot(ANKLE, TOE_DOWN));
-export function footholds(v: Pick<Vehicle, 'spec' | 'crank'>): [P, P] {
-  const f = v.spec.feet;
-  if (f.kind === 'pegs') return [ankleAt(f.at[0]), ankleAt(f.at[1])];
-  const c: P = [f.radius * Math.cos(v.crank), f.radius * Math.sin(v.crank)];
-  return [ankleAt(c), ankleAt([-c[0], -c[1]])];
+export const ankleAt = (pedal: P, tilt = TOE_DOWN, size = 1): P => add(pedal, rot([ANKLE[0] * size, ANKLE[1] * size], tilt));
+/** What the feet need to know. `size` is the rider's, next to an adult. */
+type Stance = { spec: Pick<Place, 'feet' | 'posture'>; size?: number } & Pick<Vehicle, 'crank'> & Partial<Pick<Vehicle, 'lifted' | 'stroke' | 'kicking' | 'groundLine'>>;
+/** Tilt of each foot against the vehicle. */
+export function footTilt(v: Stance): [number, number] {
+  if (v.spec.feet.kind !== 'deck') return [TOE_DOWN, TOE_DOWN];
+  const s = v.stroke ?? 0, back = s < 0.5 ? s * 2 : 2 - s * 2;
+  return [-(v.kicking ?? 0) * back * 35 * DEG, 0];
 }
-/** The posture for a lean of -1 (back) to 1 (forward). */
-export function postureAt(p: { neutral: Posture; back: Posture; forward: Posture }, lean: number): Posture {
-  const to = lean < 0 ? p.back : p.forward, t = Math.abs(lean);
-  return { hip: [mix(p.neutral.hip[0], to.hip[0], t), mix(p.neutral.hip[1], to.hip[1], t)], lean: mix(p.neutral.lean, to.lean, t) };
+/** Where the ankles go. */
+export function footholds(v: Stance): [P, P] {
+  const f = v.spec.feet, k = v.size;
+  if (f.kind === 'pegs') return [ankleAt(f.at[0], TOE_DOWN, k), ankleAt(f.at[1], TOE_DOWN, k)];
+  if (f.kind === 'deck') {
+    const far = ankleAt(f.at[1], 0, k), near = ankleAt(f.at[0], 0, k), out = v.kicking ?? 0;
+    if (!out) return [near, far];
+    // Push: heel by the front foot, sweeping back along the ground. Return: the same way, lifted.
+    const s = v.stroke ?? 0, t = s < 0.5 ? s * 2 : 2 - s * 2, lift = s < 0.5 ? 0 : 130 * Math.sin((s - 0.5) * 2 * Math.PI), hip = v.spec.posture.neutral.hip[0];
+    const path = ankleAt([hip + mix(210, -230, t), (v.groundLine ?? 0) + 12 + lift], footTilt(v)[0], k);
+    return [[mix(near[0], path[0], out), mix(near[1], path[1], out)], far];
+  }
+  const c: P = [f.radius * Math.cos(v.crank), f.radius * Math.sin(v.crank)];
+  const o = f.at ?? [0, 0], up = f.off ? (v.lifted ?? 0) : 0, foot = (at: P, spread: number) => ankleAt(up ? [mix(at[0], f.off![0] + spread, up), mix(at[1], f.off![1], up)] : at, TOE_DOWN, k);
+  return [foot(add(o, c), 40), foot([o[0] - c[0], o[1] - c[1]], -40)];
+}
+/** The posture for a lean of -1 (back) to 1 (forward) and a stance of -1 (crouched) to 1 (tall). Leaning takes away from the stance, so no limb is overstretched. */
+export function postureAt(p: Postures, lean: number, stance = 0): Posture {
+  const to = lean < 0 ? p.back : p.forward, up = (stance < 0 ? p.crouch : p.tall) ?? p.neutral, a = Math.abs(lean), b = Math.abs(stance) * (1 - a * 0.6), n = p.neutral;
+  const at = (k: (q: Posture) => number) => k(n) + ((k(to) - k(n)) * a + (k(up) - k(n)) * b) / Math.max(1, a + b);
+  return { hip: [at((q) => q.hip[0]), at((q) => q.hip[1])], lean: at((q) => q.lean) };
 }
 
 /**
@@ -38,20 +67,37 @@ export class Rider {
   /** Seconds since coming off. */
   loose = 0;
   /** Slides up and down on a spring: the rider's legs soaking up landings. */
-  private seat: WheelJoint;
+  private seat!: WheelJoint;
   private hands: RevoluteJoint[];
-  private feet: RevoluteJoint[];
+  private feet: RevoluteJoint[] = [];
   private lean = 0;
+  private stance01 = 0;
+  /** Jumped off the board, and about to land on it again. */
+  aloft = false;
+  private flying = 0;
+  private freely = false;
+  /** How far hips and feet were from their places when they landed on the board; fades away. */
+  private off: { hip: P; feet: [P, P] } = { hip: [0, 0], feet: [[0, 0], [0, 0]] };
+  /** Hop: how crouched, 0..1, and seconds of push and tuck left. */
+  private crouch = 0;
+  private hopping = 0;
+  private hipShift = 0;
+  private legs: Legs;
+  /** Metres the knees are folded beyond standing. */
+  private folded = 0;
+  /** The part of the rider's weight the seat carries at rest, N. */
+  private weight: number;
   private pull = { hands: 0, seat: 0 };
-  private clear = new Set<Fixture>();
+  private overlaps = new Map<Fixture, Set<Fixture>>();
 
-  constructor(private world: World, readonly spec: RiderSpec, readonly plan: BodyPlan, private vehicle: Vehicle) {
-    const v = vehicle, o = v.chassis.getPosition(), pose = postureAt(v.spec.posture, 0), torso = 90 * DEG - pose.lean * DEG;
+  constructor(private world: World, readonly spec: RiderSpec, readonly plan: BodyPlan, private vehicle: Vehicle, readonly place: Place = vehicle.spec) {
+    this.legs = place.legs ?? SEATED; this.weight = WEIGHT * plan.size ** 2.4;
+    const v = vehicle, o = v.chassis.getPosition(), pose = postureAt(place.posture, 0), size = plan.size, torso = 90 * DEG - pose.lean * DEG;
     const shoulder = add(pose.hip, rot(plan.shoulder, torso)), neck = add(pose.hip, rot(plan.neck, torso));
     const make = (name: Limb, at: P, angle: number, shapes: Shape[]) => {
       const b = world.createDynamicBody({ position: { x: o.x + at[0] / ART, y: o.y + at[1] / ART }, angle, angularDamping: 0.6 });
       for (const shape of shapes) b.createFixture({ shape, density: 1, friction: 0.55, restitution: 0.08, filterCategoryBits: HIT.rider, filterMaskBits: HIT.ground | HIT.prop });
-      setMass(b, MASS[name.split('_')[0]]);
+      setMass(b, MASS[name.split('_')[0]] * size ** 2.4);
       return (this.body[name] = b);
     };
     const circle = (x: number, y: number, r: number) => new CircleShape({ x: x / ART, y: y / ART }, r / ART);
@@ -62,53 +108,104 @@ export class Rider {
       });
       world.createJoint(joint); this.joints.push(joint);
     };
-    const t = make('torso', pose.hip, torso, [box(0, 430, 92), circle(10, 0, 95)]);
-    make('head', neck, torso + 12 * DEG, [circle(120, -42, 112)]);
-    pin(t, this.body.head, 'neck', 14);
-    const footholdsNow = footholds(v);
+    const t = make('torso', pose.hip, torso, [box(0, 430 * size, 92 * size), circle(10 * size, 0, 95 * size)]);
+    const { skull, headSize: big } = plan;
+    pin(t, make('neck', neck, torso, [box(0, skull[0], 34 * size)]), 'neck', 40 * size ** 3);
+    const footholdsNow = footholds(this.stance);
     (['n', 'f'] as const).forEach((s, i) => {
-      const leg = reachFor(pose.hip, footholdsNow[i], plan.thigh, plan.shin, 1), arm = reachFor(shoulder, v.spec.grip, plan.uarm, plan.farm, -1);
-      const foot = ([[-52, 14], [60, 10], [156, -70], [150, -98], [-52, -88]] as P[]).map((p) => { const q = add([plan.shin, 0], rot(p, plan.footRest)); return { x: q[0] / ART, y: q[1] / ART }; });
-      pin(t, make(`thigh_${s}`, pose.hip, leg.upper, [box(0, plan.thigh, 66)]), 'hip', 5);
-      pin(this.body[`thigh_${s}`], make(`shin_${s}`, leg.mid, leg.lower, [box(0, plan.shin, 42), new PolygonShape(foot)]), 'knee', 4);
-      pin(t, make(`uarm_${s}`, shoulder, arm.upper, [box(0, plan.uarm, 38)]), 'shoulder', 3);
-      pin(this.body[`uarm_${s}`], make(`farm_${s}`, arm.mid, arm.lower, [box(0, plan.farm + 20, 32)]), 'elbow', 2);
+      const leg = reachFor(pose.hip, footholdsNow[i], plan.thigh, plan.shin, 1), arm = reachFor(shoulder, place.grip ?? add(shoulder, [i ? -130 : 190, -400]), plan.uarm, plan.farm, -1);
+      const foot = ([[-52, 14], [60, 10], [156, -70], [150, -98], [-52, -88]] as P[]).map((p) => { const q = add([plan.shin, 0], rot([p[0] * size, p[1] * size], plan.footRest)); return { x: q[0] / ART, y: q[1] / ART }; });
+      pin(t, make(`thigh_${s}`, pose.hip, leg.upper, [box(0, plan.thigh, 66 * size)]), 'hip', 5);
+      pin(this.body[`thigh_${s}`], make(`shin_${s}`, leg.mid, leg.lower, [box(0, plan.shin, 42 * size), new PolygonShape(foot)]), 'knee', 4);
+      pin(t, make(`uarm_${s}`, shoulder, arm.upper, [box(0, plan.uarm, 38 * size)]), 'shoulder', 3);
+      pin(this.body[`uarm_${s}`], make(`farm_${s}`, arm.mid, arm.lower, [box(0, plan.farm + 20, 32 * size)]), 'elbow', 2);
     });
-    const hold = (b: Body, onVehicle: P, onBody: P) => {
-      const j = new RevoluteJoint({ bodyA: v.chassis, bodyB: b, localAnchorA: { x: onVehicle[0] / ART, y: onVehicle[1] / ART }, localAnchorB: { x: onBody[0] / ART, y: onBody[1] / ART }, referenceAngle: 0 });
-      world.createJoint(j);
-      return j;
-    };
-    this.seat = new WheelJoint({ bodyA: v.chassis, bodyB: t, localAnchorA: { x: pose.hip[0] / ART, y: pose.hip[1] / ART }, localAnchorB: { x: 0, y: 0 }, localAxisA: { x: 0, y: 1 }, enableMotor: true, maxMotorTorque: 450, motorSpeed: 0 });
-    world.createJoint(this.seat);
-    this.hands = (['farm_n', 'farm_f'] as const).map((n) => hold(this.body[n], v.spec.grip, [plan.farm, 0]));
-    this.feet = (['shin_n', 'shin_f'] as const).map((n, i) => hold(this.body[n], footholdsNow[i], [plan.shin, 0]));
+    pin(this.body.neck, make('head', add(neck, rot(skull, torso)), torso, [circle(72 * big, -36 * big, 112 * big)]), 'head', 26 * size ** 3);
+    const { grip } = place;
+    this.hands = grip ? (['farm_n', 'farm_f'] as const).map((n) => this.hold(this.body[n], grip, [plan.farm, 0])) : [];
+    this.climbOn(pose.hip, footholdsNow);
   }
+
+  private hold(b: Body, onVehicle: P, onBody: P) {
+    const j = new RevoluteJoint({ bodyA: this.vehicle.chassis, bodyB: b, localAnchorA: { x: onVehicle[0] / ART, y: onVehicle[1] / ART }, localAnchorB: { x: onBody[0] / ART, y: onBody[1] / ART }, referenceAngle: 0 });
+    this.world.createJoint(j);
+    return j;
+  }
+  /** Seat and feet take hold. */
+  private climbOn(hip: P, feet: [P, P]) {
+    this.seat = new WheelJoint({ bodyA: this.vehicle.chassis, bodyB: this.body.torso, localAnchorA: { x: hip[0] / ART, y: hip[1] / ART }, localAnchorB: { x: 0, y: 0 }, localAxisA: { x: 0, y: 1 }, enableMotor: true, maxMotorTorque: this.place.balance ?? 450, motorSpeed: 0 });
+    this.world.createJoint(this.seat);
+    if (this.vehicle.spec.engine.kick || this.vehicle.spec.engine.pogo) this.scuff(false);
+    this.feet = (['shin_n', 'shin_f'] as const).map((n, i) => this.hold(this.body[n], feet[i], [this.plan.shin, 0]));
+  }
+  /** Straight up off the board: nothing joins the two any more until the feet come down on it. */
+  private leap() {
+    this.aloft = this.vehicle.empty = true; this.flying = 0; this.hopping = 0; this.hipShift = 0; this.crouch = 0;
+    for (const j of [this.seat, ...this.feet]) this.world.destroyJoint(j);
+    this.scuff(true);
+  }
+  /** In the air: knees up on the way up, legs down on the way down, and onto the board if it is there. */
+  private fly(c: Controls, dt: number) {
+    this.flying += dt; this.balance(c);
+    const { torso } = this.body, { chassis } = this.vehicle, falling = torso.getLinearVelocity().y < -0.6, tired = this.plan.size ** 2.4;
+    for (const [hip, knee] of LEGS) for (const [index, angle, torque] of [[hip, falling ? -160 : -112, 170], [knee, falling ? -28 : -105, 110]]) {
+      const j = this.joints[index]; j.setMaxMotorTorque(torque * tired); j.setMotorSpeed(clamp((angle * DEG - j.getJointAngle()) * 14, -14, 14));
+    }
+    if (c.lean) torso.applyTorque(-c.lean * 60 * tired, true);
+    const local = (b: Body, x: number): P => { const p = chassis.getLocalPoint(b.getWorldPoint({ x: x / ART, y: 0 })); return [p.x * ART, p.y * ART]; };
+    const feet = footholds(this.stance), at = [local(this.body.shin_n, this.plan.shin), local(this.body.shin_f, this.plan.shin)] as [P, P], hip = local(torso, 0), want = postureAt(this.place.posture, 0).hip;
+    const low = (at[0][1] + at[1][1] - feet[0][1] - feet[1][1]) / 2;
+    if (this.flying > 0.12 && torso.getLinearVelocity().y < chassis.getLinearVelocity().y && low < 30 && low > -260 && Math.abs(hip[0] - want[0]) < 270 && Math.abs(wrap(chassis.getAngle())) < 0.7) {
+      this.aloft = this.vehicle.empty = false; this.climbOn(hip, at); this.rest(); this.folded = 0; this.lean = this.stance01 = 0;
+      const gap = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1]]; this.off = { hip: gap(hip, want), feet: [gap(at[0], feet[0]), gap(at[1], feet[1])] };
+    }
+  }
+  /** Legs stop holding a pose of their own, as at the start: on the vehicle, seat and feet place them. */
+  private rest() { for (const leg of LEGS) leg.forEach((i, k) => { this.joints[i].setMaxMotorTorque(k ? 4 : 5); this.joints[i].setMotorSpeed(0); }); }
+  /** Came down somewhere the board is not. */
+  get missed() { return this.riding && this.aloft && (this.flying > 3 || (this.flying > 0.3 && this.vehicle.chassis.getLocalPoint(this.body.torso.getPosition()).y * ART < 250)); }
+
+  /** What this rider's feet are doing. */
+  get stance() { const { crank, lifted, stroke, kicking, groundLine } = this.vehicle; return { spec: this.place, size: this.plan.size, crank, lifted, stroke, kicking, groundLine }; }
 
   /** Moves a hold along the vehicle. Planck has no setter for it, but reads the anchor afresh every step. */
   private static move(j: RevoluteJoint | WheelJoint, to: P) { const a = j.getLocalAnchorA(); a.x = to[0] / ART; a.y = to[1] / ART; }
 
   /** Before each physics step: shift weight, pedal, hold the torso up. */
   step(c: Controls, dt: number) {
-    if (!this.riding) { this.loose += dt; this.meetVehicle(); if (this.loose < 2.5) this.relax(); return; }
-    this.lean += clamp(c.lean - this.lean, -5 * dt, 5 * dt);
-    const p = postureAt(this.vehicle.spec.posture, this.lean);
-    Rider.move(this.seat, [p.hip[0], p.hip[1] + LEGS.sag * ART]);
-    const squash = Math.max(0, -this.seat.getJointTranslation() - LEGS.sag - LEGS.travel) / 0.03;
-    springJoint(this.seat, LEGS.spring * (1 + squash * squash), LEGS.damping);
-    footholds(this.vehicle).forEach((f, i) => Rider.move(this.feet[i], f));
-    const want = 90 * DEG - p.lean * DEG, now = this.body.torso.getAngle() - this.vehicle.chassis.getAngle();
+    if (!this.riding) { this.loose += dt; if (this.loose < 2.5) this.relax(); return; }
+    { const v = this.body.torso.getLinearVelocity(), k = -0.22 * (1 + 0.5 * c.stance) * this.plan.size ** 2 * v.length(); const l = this.vehicle.load(); this.body.torso.applyForce({ x: v.x * k, y: v.y * k }, { x: l.x, y: l.y }, true); } // the wind: less of it when tucked down. It pushes on the middle of everything, or it would turn the vehicle upright like a shuttlecock
+    this.look(); if (this.aloft) { this.fly(c, dt); return; }
+    this.lean += clamp(c.lean - this.lean, -5 * dt, 5 * dt); this.stance01 += clamp(c.stance - this.stance01, -6 * dt, 6 * dt);
+    const p = postureAt(this.place.posture, this.lean, this.stance01), fade = Math.exp(-dt * 9), { off } = this;
+    for (const q of [off.hip, ...off.feet] as [number, number][]) { q[0] *= fade; q[1] *= fade; }
+    if (!this.place.grip) this.balance(c);
+    // Folding up is a squat: the hips go back as the chest comes forward, which keeps the weight over the feet.
+    const squat = this.hopping > 0 ? 0 : clamp(this.folded / this.legs.travel, 0, 1);
+    const height = this.hipHeight(p.hip, c, dt); if (this.aloft) return;
+    Rider.move(this.seat, [p.hip[0] + off.hip[0] - squat * this.legs.fold * 2.3, height + off.hip[1] + (this.weight / (this.hopping > 0 ? SEATED : this.legs).spring) * ART]);
+    // Pushing off compresses the same spring as a landing, so the stiffening for landings has to stay out of it.
+    const pushing = this.hopping > HOP.tuck, { legs } = this, folded = -this.seat.getJointTranslation() - this.weight / (this.hopping > 0 ? SEATED : legs).spring;
+    const closing = (folded - this.folded) / dt, squash = this.hopping > HOP.tuck - 0.1 ? 0 : Math.max(0, folded - legs.travel) / 0.03;
+    this.folded = folded;
+    if (pushing) springJoint(this.seat, HOP.stiff, SEATED.give);
+    else if (this.hopping > 0) springJoint(this.seat, SEATED.spring, SEATED.give); // tucking pulls the vehicle up after the rider
+    else springJoint(this.seat, legs.spring * (1 + squash * squash), closing > 0 ? Math.min(legs.give, legs.brace / closing) : legs.rise);
+    footholds(this.stance).forEach((f, i) => Rider.move(this.feet[i], add(f, off.feet[i])));
+    const { push } = this.vehicle;
+    if (push) { const a = this.vehicle.chassis.getAngle(); this.body.torso.applyForce({ x: Math.cos(a) * push, y: Math.sin(a) * push }, this.body.torso.getPosition(), true); }
+    const want = (90 - p.lean - legs.fold * squat) * DEG, now = this.body.torso.getAngle() - this.vehicle.chassis.getAngle();
     this.seat.setMotorSpeed(clamp(wrap(want - now) * 18, -9, 9));
   }
 
   /** After each physics step: true when the pull on the hands or seat is more than the rider can hold. */
   overloaded(dt: number) {
-    if (!this.riding) return false;
+    if (!this.riding || this.aloft) return false;
     const force = (j: RevoluteJoint | WheelJoint) => { const f = j.getReactionForce(1 / dt); return Math.hypot(f.x, f.y); };
     // Averaged over a few steps: a single-step spike is the solver, not the landing.
-    this.pull.hands = mix(this.pull.hands, Math.max(...this.hands.map(force)), 0.2);
+    this.pull.hands = mix(this.pull.hands, Math.max(0, ...this.hands.map(force)), 0.2);
     this.pull.seat = mix(this.pull.seat, force(this.seat), 0.2);
-    const { hands, seat } = this.vehicle.spec.hold;
+    const { hands, seat } = this.place.hold;
     return this.pull.hands > hands * this.spec.grip || this.pull.seat > seat * this.spec.grip;
   }
   get strain() { return { ...this.pull }; }
@@ -116,27 +213,80 @@ export class Rider {
   letGo(push = 0) {
     if (!this.riding) return;
     this.riding = false;
-    for (const j of [this.seat, ...this.hands, ...this.feet]) this.world.destroyJoint(j);
+    this.scuff(true); for (const j of this.joints) j.setMotorSpeed(0);
+    for (const j of this.aloft ? this.hands : [this.seat, ...this.hands, ...this.feet]) this.world.destroyJoint(j);
+    this.aloft = false; this.meetVehicle();
     if (push) { // jumping clear: the rider goes up, the vehicle is pushed down just as hard
-      const a = this.vehicle.chassis.getAngle(), j = { x: -Math.sin(a) * push, y: Math.cos(a) * push };
+      const a = this.vehicle.chassis.getAngle(), { grip, feet } = this.place, inside = this.vehicle.spec.solid === 'all', up = push * (inside && grip ? 2.3 : grip || feet.kind !== 'deck' ? 1.8 : 1), back = (this.vehicle.spec.bail ?? (grip || feet.kind !== 'deck' ? 23 : 0)) * DEG; // up and back, to clear the saddle or the side
+      const j = { x: -Math.sin(a + back) * up, y: Math.cos(a + back) * up };
       this.body.torso.applyLinearImpulse(j, this.body.torso.getWorldCenter(), true);
       this.vehicle.chassis.applyLinearImpulse({ x: -j.x, y: -j.y }, this.vehicle.chassis.getWorldCenter(), true);
     }
   }
 
-  /** Muscles go slack over the first moments of a fall. */
-  private relax() { const k = Math.exp(-this.loose * 1.6), base = [14, 5, 4, 3, 2, 5, 4, 3, 2]; this.joints.forEach((j, i) => j.setMaxMotorTorque(base[i] * (0.25 + 2 * k))); }
+  /**
+   * Bends the knees while hop is held, straightens them hard on release, then tucks the vehicle up. The ground does the rest.
+   * Returns the hip height, which only ever moves as fast as legs can.
+   */
+  private hipHeight(hip: P, c: Controls, dt: number) {
+    const { hop } = this.place;
+    let want = this.place.legs ? -this.vehicle.kicking * 95 : 0, rate = 1100; // a kicking leg has to reach the ground, so the hips come down for it
+    if (hop) {
+      if (c.stance < -0.5) { want = hop.crouch * c.stance; this.crouch = Math.min(1, this.crouch + dt * 6); this.hopping = 0; }
+      else if (this.crouch > 0.2) { this.hopping = HOP.push + HOP.tuck; this.crouch = 0; this.freely = !!hop.free && !(hop.ollie && c.lean < -0.3); }
+      if (this.hopping > 0) {
+        this.hopping -= dt;
+        // Jumping free: part company the moment the push is over, before the feet can drag the board up too.
+        if (this.freely && this.hopping < HOP.push + HOP.tuck - 0.04 && (this.hopping <= HOP.tuck || !this.vehicle.wheels.some((w) => this.vehicle.onGround(w)))) { this.freely = false; this.leap(); return hip[1]; }
+        if (this.hopping > HOP.tuck) { want = hop.extend; rate = HOP.speed; } else { want = -hop.crouch * 0.85; rate = 2000; }
+      }
+    }
+    // Coming down, a standing rider reaches for the ground, to have the whole leg to fold.
+    const { chassis, wheels } = this.vehicle;
+    if (this.place.legs && c.stance > -0.5 && chassis.getLinearVelocity().y < -1.4 && !wheels.some((w) => this.vehicle.onGround(w))) { want = REACH; rate = 2000; this.hopping = 0; }
+    this.hipShift += clamp(want - this.hipShift, -rate * dt, rate * dt);
+    return hip[1] + this.hipShift;
+  }
 
-  /** Once a limb is clear of the vehicle the two can collide; doing it while they overlap would fling them apart. */
+  /** Neck and head bend back or forward to keep the eyes on the way ahead: level on a slope, along the vehicle once it is far over. */
+  private look() {
+    const a = this.vehicle.chassis.getAngle(), [neck, head] = NECK.map((i) => this.joints[i]), bend = Math.PI / 2 + a - 0.7 * Math.sin(a) - this.body.torso.getAngle();
+    const turn = (j: RevoluteJoint, to: number) => j.setMotorSpeed(clamp((clamp(to, j.getLowerLimit(), j.getUpperLimit()) - j.getJointAngle()) * 14, -8, 8));
+    turn(neck, bend * 0.45); turn(head, bend - neck.getJointAngle());
+  }
+
+  /** With nothing to hold, the arms are held out for balance: wider in the air. */
+  private balance(c: Controls) {
+    const air = this.vehicle.wheels.some((w) => this.vehicle.onGround(w)) ? 0 : 1, wave = this.vehicle.kicking * Math.sin(this.vehicle.stroke * 2 * Math.PI) * 30;
+    const want = [-150 + air * 45 + wave + c.lean * 15, -215 - air * 40 + wave + c.lean * 15];
+    ARMS.forEach(([shoulder, elbow], i) => {
+      for (const [index, angle] of [[shoulder, want[i]], [elbow, 38]] as const) { const j = this.joints[index]; j.setMaxMotorTorque(index === shoulder ? 45 : 20); j.setMotorSpeed(clamp((angle * DEG - j.getJointAngle()) * 12, -12, 12)); }
+    });
+  }
+
+  /** The kicking leg is placed by the stroke, so it ignores the ground until the rider comes off. */
+  private scuff(on: boolean) {
+    // Sitting down, the other foot only skims the ground too. On a pogo stick the toes would catch on every hill.
+    for (const n of ['shin_n', 'thigh_n', ...(this.place.legs && !this.vehicle.spec.engine.pogo ? [] : ['shin_f', 'thigh_f'] as const)] as const) for (let f = this.body[n].getFixtureList(); f; f = f.getNext()) f.setFilterData({ groupIndex: 0, categoryBits: HIT.rider, maskBits: on ? HIT.ground | HIT.prop : 0 });
+  }
+
+  /** Muscles go slack over the first moments of a fall. */
+  private relax() { const k = Math.exp(-this.loose * 1.6), base = [14, 5, 4, 3, 2, 5, 4, 3, 2, 8]; this.joints.forEach((j, i) => j.setMaxMotorTorque(base[i] * this.plan.size ** 3 * (0.25 + 2 * k))); }
+
+  /** Off the vehicle, it is solid: to the whole body when it is something to sit inside or stand on, otherwise to the head and torso only. */
   private meetVehicle() {
-    const parts = [this.vehicle.chassis, ...this.vehicle.wheels.map((w) => w.body)];
-    for (const name of LIMBS) for (let f = this.body[name].getFixtureList(); f; f = f.getNext()) {
-      if (this.clear.has(f)) continue;
-      const a = f.getAABB(0);
-      const touching = parts.some((b) => { for (let g = b.getFixtureList(); g; g = g.getNext()) { const q = g.getAABB(0); if (a.lowerBound.x < q.upperBound.x && q.lowerBound.x < a.upperBound.x && a.lowerBound.y < q.upperBound.y && q.lowerBound.y < a.upperBound.y) return true; } return false; });
-      if (touching) continue;
-      f.setFilterData({ groupIndex: 0, categoryBits: HIT.rider, maskBits: HIT.ground | HIT.prop | HIT.vehicle });
-      this.clear.add(f);
+    const all = this.vehicle.spec.solid === 'all';
+    for (const name of LIMBS) {
+      this.body[name].setBullet(all); // the sides are thin
+      if (all || name === 'torso' || name === 'head') for (let f = this.body[name].getFixtureList(); f; f = f.getNext()) f.setFilterData({ groupIndex: 0, categoryBits: HIT.rider, maskBits: HIT.ground | HIT.prop | HIT.vehicle });
     }
   }
+  /** Parts that already overlapped when the rider came off pass through each other until they have separated, or they would be flung apart. */
+  passes(mine: Fixture, theirs: Fixture, depth: number) {
+    const through = this.overlaps.get(mine);
+    if (through?.has(theirs)) return true;
+    if (this.loose > 0.03 || depth < 0.03) return false;
+    this.overlaps.set(mine, (through ?? new Set()).add(theirs)); return true;
+  }
+  parted(mine: Fixture, theirs: Fixture) { this.overlaps.get(mine)?.delete(theirs); }
 }

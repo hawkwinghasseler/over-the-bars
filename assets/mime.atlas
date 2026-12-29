@@ -1,0 +1,35 @@
+mime.png
+size: 1024, 2048
+filter: Linear, Linear
+forearm_f
+bounds: 372, 822, 357, 144
+forearm_o
+bounds: 2, 822, 368, 154
+head
+bounds: 2, 502, 219, 318
+seat_f
+bounds: 828, 502, 193, 193
+seat_o
+bounds: 623, 502, 203, 203
+shin_f
+bounds: 350, 2, 111, 437
+shin_o
+bounds: 226, 2, 122, 447
+shoe
+bounds: 523, 978, 223, 118
+shortsleg_f
+bounds: 428, 502, 193, 247
+shortsleg_o
+bounds: 223, 502, 203, 257
+sleeve
+bounds: 731, 822, 172, 141
+thigh_f
+bounds: 656, 2, 179, 350
+thigh_o
+bounds: 463, 2, 191, 361
+torso
+bounds: 2, 2, 222, 498
+upperarm_f
+bounds: 268, 978, 253, 124
+upperarm_o
+bounds: 2, 978, 264, 134

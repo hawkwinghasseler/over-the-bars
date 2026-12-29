@@ -1,0 +1,21 @@
+penny.png
+size: 2048, 2048
+filter: Linear, Linear
+bars
+bounds: 672, 1045, 224, 102
+crank
+bounds: 1003, 1045, 150, 32
+fork
+bounds: 1685, 2, 64, 666
+frame
+bounds: 1045, 2, 638, 1030
+grip
+bounds: 898, 1045, 103, 61
+pedal
+bounds: 1155, 1045, 102, 30
+saddle
+bounds: 345, 1045, 325, 132
+wheel_f
+bounds: 2, 2, 1041, 1041
+wheel_r
+bounds: 2, 1045, 341, 341

@@ -1,7 +1,8 @@
 {
-  "name": "Quarry Run", "blurb": "Rollers, a rope bridge and two honest jumps.",
-  "sky": ["#f3dfb8", "#e9b98a"], "hills": ["#c98f6b", "#a56a52"], "ground": ["#4a3530", "#d9a05b"],
-  "pieces": [["flat", 18], ["bumps", 3, 5, 0.35], ["flat", 5], ["slope", 14, 2.5], ["flat", 5], ["slope", 14, -4], ["flat", 6], ["kicker", 5, 0.8], ["flat", 14],
-    ["checkpoint"], ["flat", 5], ["bridge", 9, 9], ["flat", 8], ["hill", 12, 1.6], ["flat", 10], ["crates", 3, 1, 0.35], ["flat", 14],
-    ["checkpoint"], ["flat", 5], ["slope", 16, -5], ["flat", 4], ["kicker", 6, 1.2], ["pit", 3.5, 4], ["flat", 20], ["steps", 3, 2.5, 0.14], ["flat", 10], ["finish"]]
+  "name": "Quarry Run", "blurb": "Big gaps, rotten planks and a high road for the brave.",
+  "place": "quarry", "sky": ["#f3dfb8", "#e9b98a"], "hills": ["#c98f6b", "#a56a52"], "ground": ["#5a4238", "#d9a05b"],
+  "pieces": [["flat", 14], ["bumps", 4, 4.5, 0.55], ["flat", 4], ["slope", 11, 3.2], ["flat", 10], ["kicker", 5, 0.6], ["route", 4.1, -0.1, [["flat", 6], ["grade", 14, -2.65], ["kicker", 4, 0.4]]], ["grade", 3, -2.4], ["slope", 9, -2.6], ["flat", 5], ["barrels", 3, 0.22], ["flat", 8], ["sign", 1.8], ["flat", 3], ["slope", 9, -1.8], ["flat", 8], ["checkpoint"],
+    ["flat", 5], ["bridge", 12, 12], ["flat", 3], ["hurdle", 0.45], ["flat", 6], ["hill", 11, 2.2], ["flat", 4], ["kicker", 6, 1.4], ["route", 3.2, 2.15, [["flat", 5], ["crates", 2, 1, 0.35], ["flat", 7], ["kicker", 4, 0.7]]], ["flat", 10], ["crates", 3, 3, 0.4], ["flat", 12], ["checkpoint"],
+    ["flat", 4], ["slope", 14, -6], ["flat", 3], ["kicker", 6, 1.6], ["pit", 5.5, 4], ["flat", 9], ["rotten", 9, 9], ["flat", 6], ["kicker", 5, 1.1], ["pit", 3.5, 4], ["flat", 12], ["checkpoint"],
+    ["flat", 5], ["steps", 4, 5, 0.05], ["flat", 4], ["sign", 1.8], ["flat", 4], ["slope", 12, 4.2], ["flat", 3], ["slope", 9, -4.5], ["kicker", 6, 1.3], ["pit", 4, 5], ["flat", 16], ["finish"]]
 }

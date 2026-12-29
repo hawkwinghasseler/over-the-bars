@@ -1,0 +1,35 @@
+stoker.png
+size: 1024, 2048
+filter: Linear, Linear
+forearm_f
+bounds: 2, 1044, 351, 141
+forearm_o
+bounds: 408, 813, 361, 152
+head
+bounds: 2, 502, 196, 309
+seat_f
+bounds: 2, 813, 229, 229
+seat_o
+bounds: 672, 502, 239, 239
+shin_f
+bounds: 470, 2, 152, 442
+shin_o
+bounds: 306, 2, 162, 453
+shoe
+bounds: 597, 1044, 214, 120
+shortsleg_f
+bounds: 441, 502, 229, 281
+shortsleg_o
+bounds: 200, 502, 239, 291
+sleeve
+bounds: 233, 813, 173, 161
+thigh_f
+bounds: 817, 2, 181, 373
+thigh_o
+bounds: 624, 2, 191, 384
+torso
+bounds: 2, 2, 302, 498
+upperarm_f
+bounds: 2, 1187, 228, 113
+upperarm_o
+bounds: 355, 1044, 240, 125

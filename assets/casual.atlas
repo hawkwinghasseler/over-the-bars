@@ -2,27 +2,27 @@ casual.png
 size: 1024, 2048
 filter: Linear, Linear
 forearm_f
-bounds: 2, 1037, 350, 137
+bounds: 2, 1032, 350, 137
 forearm_o
-bounds: 392, 822, 360, 147
+bounds: 392, 817, 360, 147
 head
-bounds: 2, 502, 189, 318
+bounds: 227, 502, 197, 312
 seat_f
-bounds: 2, 822, 213, 213
+bounds: 2, 817, 213, 213
 seat_o
-bounds: 633, 502, 223, 223
+bounds: 641, 502, 223, 223
 shin_f
 bounds: 396, 2, 140, 441
 shin_o
 bounds: 244, 2, 150, 451
 shoe
-bounds: 354, 1037, 214, 119
+bounds: 354, 1032, 214, 120
 shortsleg_f
-bounds: 418, 502, 213, 305
+bounds: 426, 502, 213, 303
 shortsleg_o
-bounds: 193, 502, 223, 315
+bounds: 2, 502, 223, 313
 sleeve
-bounds: 217, 822, 173, 149
+bounds: 217, 817, 173, 149
 thigh_f
 bounds: 717, 2, 167, 372
 thigh_o
@@ -30,6 +30,6 @@ bounds: 538, 2, 177, 382
 torso
 bounds: 2, 2, 240, 498
 upperarm_f
-bounds: 2, 1176, 226, 105
+bounds: 2, 1171, 226, 105
 upperarm_o
-bounds: 570, 1037, 237, 116
+bounds: 570, 1032, 237, 116

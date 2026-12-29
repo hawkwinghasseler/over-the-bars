@@ -1,0 +1,90 @@
+{
+  "skeleton": {
+    "hash": "",
+    "x": -600,
+    "y": -900,
+    "width": 1400,
+    "height": 1800,
+    "images": "./images/",
+    "spine": "4.2.0"
+  },
+  "bones": [
+    {
+      "name": "chassis"
+    },
+    {
+      "name": "wheel_f",
+      "parent": "chassis",
+      "x": 28,
+      "y": -300
+    },
+    {
+      "name": "axle_f",
+      "parent": "chassis",
+      "x": 28,
+      "y": -300
+    }
+  ],
+  "slots": [
+    {
+      "name": "rod",
+      "bone": "axle_f",
+      "attachment": "rod"
+    },
+    {
+      "name": "spring",
+      "bone": "axle_f",
+      "attachment": "spring"
+    },
+    {
+      "name": "frame",
+      "bone": "chassis",
+      "attachment": "frame"
+    },
+    {
+      "name": "grip",
+      "bone": "chassis",
+      "attachment": "grip"
+    }
+  ],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "rod": {
+          "rod": {
+            "x": 0.5,
+            "y": 193.5,
+            "width": 67,
+            "height": 443
+          }
+        },
+        "spring": {
+          "spring": {
+            "x": 1,
+            "y": 127,
+            "width": 68,
+            "height": 232
+          }
+        },
+        "frame": {
+          "frame": {
+            "x": 21.5,
+            "y": 339,
+            "width": 227,
+            "height": 856
+          }
+        },
+        "grip": {
+          "grip": {
+            "x": 110.5,
+            "y": 751.5,
+            "width": 107,
+            "height": 43
+          }
+        }
+      }
+    }
+  ],
+  "animations": {}
+}

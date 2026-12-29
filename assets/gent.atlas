@@ -1,0 +1,35 @@
+gent.png
+size: 1024, 2048
+filter: Linear, Linear
+forearm_f
+bounds: 2, 1154, 365, 151
+forearm_o
+bounds: 458, 921, 375, 161
+head
+bounds: 211, 534, 214, 323
+seat_f
+bounds: 235, 921, 221, 221
+seat_o
+bounds: 2, 921, 231, 231
+shin_f
+bounds: 461, 2, 172, 470
+shin_o
+bounds: 276, 2, 183, 480
+shoe
+bounds: 2, 1307, 223, 118
+shortsleg_f
+bounds: 660, 534, 221, 262
+shortsleg_o
+bounds: 427, 534, 231, 272
+sleeve
+bounds: 835, 921, 172, 159
+thigh_f
+bounds: 2, 534, 207, 385
+thigh_o
+bounds: 635, 2, 217, 395
+torso
+bounds: 2, 2, 272, 530
+upperarm_f
+bounds: 643, 1154, 261, 139
+upperarm_o
+bounds: 369, 1154, 272, 149

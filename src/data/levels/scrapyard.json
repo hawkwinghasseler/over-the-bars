@@ -1,7 +1,8 @@
 {
-  "name": "Scrapyard", "blurb": "Seesaws, logs and a drop that wants you to lean back.",
-  "sky": ["#cfe3e6", "#9fc3c9"], "hills": ["#7fa3a3", "#5c7f86"], "ground": ["#2f3a40", "#8fae5a"],
-  "pieces": [["flat", 18], ["log", 0.1], ["flat", 6], ["log", 0.14], ["flat", 8], ["seesaw", 7], ["flat", 10],
-    ["checkpoint"], ["flat", 6], ["slope", 14, 3], ["flat", 8], ["slope", 11, -3], ["flat", 5], ["bumps", 4, 4, 0.3], ["flat", 10], ["crates", 2, 2, 0.35], ["flat", 14],
-    ["checkpoint"], ["flat", 8], ["kicker", 7, 1.7], ["flat", 4], ["crates", 4, 1, 0.4], ["flat", 20], ["seesaw", 8], ["flat", 8], ["slope", 12, 2.5], ["flat", 8], ["finish"]]
+  "name": "Scrapyard", "blurb": "Logs, seesaws, a ferry, and planks that have seen better days.",
+  "place": "scrapyard", "sky": ["#cfe3e6", "#9fc3c9"], "hills": ["#7fa3a3", "#5c7f86"], "ground": ["#37464d", "#a39a7c"],
+  "pieces": [["flat", 16], ["log", 0.1], ["flat", 4], ["log", 0.14], ["flat", 5], ["seesaw", 7], ["flat", 4], ["barrels", 3, 0.22], ["flat", 8], ["hurdle", 0.45], ["flat", 5], ["checkpoint"],
+    ["flat", 5], ["slope", 11, 3.6], ["flat", 3], ["kicker", 4, 0.7], ["route", 4.5, 0, [["flat", 8], ["log", 0.12], ["flat", 6], ["kicker", 3, 0.6]]], ["slope", 6, -2.8], ["flat", 4], ["bumps", 4, 3.2, 0.42], ["flat", 5], ["crates", 4, 2, 0.4], ["flat", 12], ["checkpoint"],
+    ["flat", 6], ["kicker", 7, 1.4], ["flat", 9], ["ferry", 7, 4.4, 7], ["flat", 6], ["steps", 3, 3.5, 0.05], ["flat", 4], ["sign", 1.8], ["flat", 4], ["kicker", 5, 0.8], ["pit", 2.2, 3], ["flat", 10], ["checkpoint"],
+    ["flat", 4], ["bridge", 8, 8], ["flat", 3], ["seesaw", 7], ["flat", 3], ["slope", 9, -3.2], ["flat", 5], ["log", 0.1], ["flat", 8], ["kicker", 6, 1.4], ["route", 3.2, 2.15, [["flat", 6], ["hurdle", 0.45], ["flat", 12]]], ["flat", 10], ["rotten", 6, 6], ["flat", 4], ["crates", 4, 3, 0.4], ["flat", 14], ["finish"]]
 }

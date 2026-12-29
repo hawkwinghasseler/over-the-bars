@@ -1,0 +1,11 @@
+escooter.png
+size: 2048, 1024
+filter: Linear, Linear
+fork
+bounds: 1327, 2, 97, 247
+frame
+bounds: 2, 2, 1060, 888
+grip
+bounds: 1426, 2, 101, 37
+wheel
+bounds: 1064, 2, 261, 261

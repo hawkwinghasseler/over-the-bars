@@ -1,0 +1,37 @@
+colander.png
+size: 1024, 1024
+filter: Linear, Linear
+forearm_f
+bounds: 2, 570, 236, 92
+forearm_o
+bounds: 729, 345, 247, 102
+head
+bounds: 529, 2, 208, 292
+seat_f
+bounds: 461, 345, 143, 143
+seat_o
+bounds: 304, 345, 155, 155
+shin_f
+bounds: 434, 2, 93, 299
+shin_o
+bounds: 327, 2, 105, 309
+shoe
+bounds: 240, 570, 148, 84
+shortsleg_f
+bounds: 159, 345, 143, 211
+shortsleg_o
+bounds: 2, 345, 155, 223
+sleeve
+bounds: 606, 345, 121, 104
+tail0
+bounds: 170, 2, 155, 333
+thigh_f
+bounds: 864, 2, 111, 251
+thigh_o
+bounds: 739, 2, 123, 263
+torso
+bounds: 2, 2, 166, 341
+upperarm_f
+bounds: 556, 570, 152, 70
+upperarm_o
+bounds: 390, 570, 164, 81

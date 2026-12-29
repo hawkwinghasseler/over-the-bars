@@ -2,34 +2,34 @@ racer.png
 size: 1024, 2048
 filter: Linear, Linear
 forearm_f
-bounds: 2, 1049, 350, 137
+bounds: 2, 1328, 376, 162
 forearm_o
-bounds: 392, 834, 360, 147
+bounds: 2, 1153, 386, 173
 head
-bounds: 2, 502, 281, 330
+bounds: 451, 502, 255, 316
 seat_f
-bounds: 2, 834, 213, 213
+bounds: 482, 883, 233, 233
 seat_o
-bounds: 725, 502, 223, 223
+bounds: 237, 883, 243, 243
 shin_f
-bounds: 396, 2, 140, 441
+bounds: 492, 2, 165, 465
 shin_o
-bounds: 244, 2, 150, 451
+bounds: 314, 2, 176, 475
 shoe
-bounds: 354, 1049, 214, 119
+bounds: 221, 502, 228, 338
 shortsleg_f
-bounds: 510, 502, 213, 305
+bounds: 2, 883, 233, 268
 shortsleg_o
-bounds: 285, 502, 223, 315
+bounds: 708, 502, 243, 278
 sleeve
-bounds: 217, 834, 173, 149
+bounds: 717, 883, 172, 185
 thigh_f
-bounds: 717, 2, 167, 372
+bounds: 2, 502, 217, 379
 thigh_o
-bounds: 538, 2, 177, 382
+bounds: 659, 2, 229, 390
 torso
-bounds: 2, 2, 240, 498
+bounds: 2, 2, 310, 498
 upperarm_f
-bounds: 2, 1188, 226, 105
+bounds: 380, 1328, 274, 162
 upperarm_o
-bounds: 570, 1049, 237, 116
+bounds: 390, 1153, 286, 173

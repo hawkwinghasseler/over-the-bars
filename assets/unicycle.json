@@ -1,0 +1,137 @@
+{
+  "skeleton": {
+    "hash": "",
+    "x": -600,
+    "y": -900,
+    "width": 1400,
+    "height": 1800,
+    "images": "./images/",
+    "spine": "4.2.0"
+  },
+  "bones": [
+    {
+      "name": "chassis"
+    },
+    {
+      "name": "wheel_f",
+      "parent": "chassis"
+    },
+    {
+      "name": "crank",
+      "parent": "chassis"
+    },
+    {
+      "name": "pedal_n",
+      "parent": "crank",
+      "x": 95
+    },
+    {
+      "name": "pedal_f",
+      "parent": "crank",
+      "x": -95
+    }
+  ],
+  "slots": [
+    {
+      "name": "far_pedal",
+      "bone": "pedal_f",
+      "attachment": "pedal"
+    },
+    {
+      "name": "far_crank",
+      "bone": "crank",
+      "color": "b9b9bfff",
+      "attachment": "crank"
+    },
+    {
+      "name": "wheel_f",
+      "bone": "wheel_f",
+      "attachment": "wheel"
+    },
+    {
+      "name": "saddle",
+      "bone": "chassis",
+      "attachment": "saddle"
+    },
+    {
+      "name": "frame",
+      "bone": "chassis",
+      "attachment": "frame"
+    },
+    {
+      "name": "pedal",
+      "bone": "pedal_n",
+      "attachment": "pedal"
+    },
+    {
+      "name": "crank",
+      "bone": "crank",
+      "attachment": "crank"
+    }
+  ],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "far_pedal": {
+          "pedal": {
+            "x": 1,
+            "y": -1,
+            "width": 102,
+            "height": 30
+          }
+        },
+        "far_crank": {
+          "crank": {
+            "x": -48.5,
+            "y": 1,
+            "rotation": 180,
+            "width": 127,
+            "height": 32
+          }
+        },
+        "wheel_f": {
+          "wheel": {
+            "x": 0.5,
+            "y": -0.5,
+            "width": 501,
+            "height": 501
+          }
+        },
+        "saddle": {
+          "saddle": {
+            "x": -14.5,
+            "y": 482.5,
+            "width": 265,
+            "height": 73
+          }
+        },
+        "frame": {
+          "frame": {
+            "x": -5.5,
+            "y": 235,
+            "width": 87,
+            "height": 508
+          }
+        },
+        "pedal": {
+          "pedal": {
+            "x": 1,
+            "y": -1,
+            "width": 102,
+            "height": 30
+          }
+        },
+        "crank": {
+          "crank": {
+            "x": 48.5,
+            "y": -1,
+            "width": 127,
+            "height": 32
+          }
+        }
+      }
+    }
+  ],
+  "animations": {}
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Down the Drain", "blurb": "No engine needed. Brakes very much needed.",
+  "place": "town", "sky": ["#dcd3ea", "#f0c9b8"], "hills": ["#a894bd", "#7f6c99"], "ground": ["#463f58", "#8d8a96"],
+  "pieces": [["flat", 5], ["grade", 26, -4.2], ["hill", 9, 1.5], ["grade", 10, -1.6], ["kicker", 5, 0.8], ["route", 4.2, 0.2, [["flat", 6], ["sign", 1.8], ["flat", 7], ["grade", 10, -1.1], ["kicker", 3, 0.4]]], ["slope", 6, -3.2], ["flat", 9], ["crates", 2, 2, 0.35], ["flat", 6], ["grade", 14, -2], ["hill", 7, 0.95], ["flat", 4], ["hill", 7, 0.95], ["flat", 8], ["grade", 6, -0.6], ["checkpoint"],
+    ["grade", 24, -5], ["bumps", 3, 4.5, 0.65], ["grade", 10, -2.4], ["rotten", 8, 8], ["grade", 6, -0.8], ["hill", 8, 1.3], ["grade", 10, -2.4], ["kicker", 5, 0.8], ["pit", 2.8, 3], ["grade", 10, -0.8], ["checkpoint"],
+    ["grade", 24, -6.5], ["slope", 6, 0.6], ["kicker", 6, 1.2], ["route", 3.6, 1.6, [["flat", 5], ["hurdle", 0.45], ["flat", 7], ["kicker", 4, 0.7]]], ["pit", 3, 4], ["grade", 5, -1.2], ["barrels", 3, 0.22], ["flat", 4], ["grade", 8, -0.8], ["sign", 1.8], ["flat", 6], ["checkpoint"],
+    ["grade", 22, -5], ["hill", 9, 1.5], ["grade", 8, -1.6], ["hill", 6, 1.3], ["flat", 2], ["hill", 6, 1.3], ["grade", 8, -1.8], ["bridge", 10, 10], ["grade", 10, -2.2], ["kicker", 5, 0.9], ["pit", 3, 4], ["slope", 10, -2], ["flat", 3], ["log", 0.08], ["flat", 12], ["finish"]]
+}

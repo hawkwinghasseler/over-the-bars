@@ -1,0 +1,21 @@
+tandem.png
+size: 2048, 1024
+filter: Linear, Linear
+bars
+bounds: 2, 539, 824, 233
+chain
+bounds: 828, 539, 1037, 142
+chainring
+bounds: 1867, 539, 113, 113
+crank
+bounds: 1691, 774, 150, 32
+frame
+bounds: 2, 2, 1529, 535
+grip
+bounds: 901, 774, 788, 40
+pedal
+bounds: 1843, 774, 102, 30
+saddle
+bounds: 2, 774, 897, 62
+wheel
+bounds: 1533, 2, 493, 493

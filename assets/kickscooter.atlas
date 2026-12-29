@@ -1,0 +1,11 @@
+kickscooter.png
+size: 1024, 1024
+filter: Linear, Linear
+fork
+bounds: 809, 2, 67, 175
+frame
+bounds: 2, 2, 805, 822
+grip
+bounds: 2, 826, 119, 45
+wheel
+bounds: 878, 2, 105, 105
