@@ -51,7 +51,7 @@ export class Vehicle {
   private stance = 0;
 
   constructor(world: World, readonly spec: VehicleSpec, at: P) {
-    const filter = { filterCategoryBits: HIT.vehicle, filterMaskBits: HIT.ground | HIT.prop };
+    const filter = { filterCategoryBits: HIT.vehicle, filterMaskBits: HIT.ground | HIT.prop | HIT.rider };
     this.chassis = world.createDynamicBody({ position: { x: at[0], y: at[1] }, angularDamping: 0.3 });
     for (const poly of spec.hull) this.chassis.createFixture({ shape: new PolygonShape(poly.map(m)), density: 1, friction: 0.4, restitution: 0.1, ...filter });
     setMass(this.chassis, spec.mass);
@@ -82,7 +82,7 @@ export class Vehicle {
   }
 
   onGround(wheel: Wheel) {
-    for (let c = wheel.body.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching()) return true;
+    for (let c = wheel.body.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && ![c.contact.getFixtureA(), c.contact.getFixtureB()].some((f) => f.getFilterCategoryBits() === HIT.rider)) return true;
     return false;
   }
 

@@ -5,7 +5,7 @@ import scrapyard from '../src/data/levels/scrapyard.json';
 import { reachFor } from '../src/sim/bodyplan';
 import type { LevelSpec } from '../src/sim/level';
 import { footholds, LIMBS, postureAt } from '../src/sim/rider';
-import { type Controls, crewOf, REST } from '../src/sim/types';
+import { type Controls, crewOf, HIT, REST } from '../src/sim/types';
 import { add, ART, DEG, rot } from '../src/sim/units';
 import { course, pilot, PLANS, play, RIDERS, VEHICLES } from './helpers';
 
@@ -132,6 +132,30 @@ it('the stance keys move the back rider of a tandem', () => {
 it.each(['colander', 'shark'] as const)('%s can drive the soapbox down the hill', (rider) => {
   const g = play(downhill as unknown as LevelSpec, rider, 'soapbox'); expect(g.rider.spec).toBe(RIDERS[rider]);
   for (let i = 0; i < seconds(90) && !g.finished && g.crashes < 6; i++) { g.step(pilot(g, 9)); if (!g.rider.riding) g.respawn(); } expect(g.finished).toBe(true);
+});
+describe('after a spill the vehicle is solid', () => {
+  /** Parts of the riders that touch the vehicle, and the deepest any of them sinks in. */
+  const watch = (g: ReturnType<typeof play>, n: number) => {
+    const parts = new Set<string>(); let deep = 0;
+    for (let i = 0; i < seconds(n); i++) { g.step(REST); for (const r of g.riders) for (const l of LIMBS) for (let c = r.body[l].getContactList(); c; c = c.next) { const o = c.contact; if (!o.isTouching() || !o.isEnabled() || ![o.getFixtureA(), o.getFixtureB()].some((f) => f.getFilterCategoryBits() === HIT.vehicle)) continue; parts.add(l.split('_')[0]); deep = Math.max(deep, -Math.min(0, ...(o.getWorldManifold(null)?.separations ?? []))); } }
+    return { parts, deep };
+  };
+  it.each(['tub', 'trolley', 'soapbox'] as const)('a limp rider stays inside the %s', (vehicle) => {
+    const g = play(flat, '', vehicle); hold(g, 0.5, {}); g.crash('body'); const { deep } = watch(g, 4); expect(deep).toBeLessThan(0.04);
+    for (const r of g.riders) { const p = g.vehicle.chassis.getLocalPoint(r.body.torso.getPosition()); expect(p.y).toBeGreaterThan(0.02); expect(Math.abs(p.x)).toBeLessThan(0.75); }
+  });
+  it.each(['bicycle', 'motorbike', 'tandem', 'penny'] as const)('the %s stops the head and torso but lets the limbs through', (vehicle) => {
+    const g = play(flat, '', vehicle); hold(g, 0.5, {}); g.crash('body'); const { parts, deep } = watch(g, 4);
+    expect(parts.has('torso')).toBe(true); expect([...parts].filter((p) => p !== 'torso' && p !== 'head')).toEqual([]); expect(deep).toBeLessThan(0.04);
+  });
+  it.each(vehicles)('coming off the %s does not fling anyone', (vehicle) => {
+    const g = play(flat, '', vehicle); hold(g, 0.5, {}); g.crash('body'); let fast = 0;
+    for (let i = 0; i < seconds(0.25); i++) { g.step(REST); for (const r of g.riders) fast = Math.max(fast, r.body.torso.getLinearVelocity().length()); } expect(fast).toBeLessThan(3.5);
+  });
+  it.each(vehicles)('bailing out of the %s gets clear of it', (vehicle) => {
+    const g = play(flat, '', vehicle); launch(g, 6, 8); g.crash('jumped'); let far = 0;
+    for (let i = 0; i < seconds(3); i++) { g.step(REST); const a = g.rider.body.torso.getPosition(), b = g.vehicle.chassis.getPosition(); far = Math.max(far, Math.hypot(a.x - b.x, a.y - b.y)); } expect(far).toBeGreaterThan(1);
+  });
 });
 it.each(['tandem', 'trolley'] as const)('on the %s, if one goes both go', (vehicle) => { const g = play(flat, '', vehicle); g.crash('jumped'); expect(g.riders.length).toBe(2); expect(g.riders.every((r) => !r.riding)).toBe(true); });
 it('every vehicle has a rider of its own', () => { const all = vehicles.filter((v) => !VEHICLES[v].only).flatMap((v) => crewOf(VEHICLES[v])); expect(new Set(all).size).toBe(all.length); expect(new Set(all)).toEqual(new Set(Object.keys(RIDERS))); });

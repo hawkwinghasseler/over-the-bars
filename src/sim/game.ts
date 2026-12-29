@@ -1,8 +1,8 @@
-import { type Body, World } from 'planck';
+import { type Body, type Contact, World } from 'planck';
 import { type BodyPlan } from './bodyplan';
 import { Level, type LevelSpec, type Prop } from './level';
 import { type Limb, LIMBS, Rider } from './rider';
-import { type Controls, REST, type RiderSpec, type VehicleSpec } from './types';
+import { type Controls, HIT, REST, type RiderSpec, type VehicleSpec } from './types';
 import { ART } from './units';
 import { Vehicle } from './vehicle';
 
@@ -32,11 +32,15 @@ export class Game {
   private offAt = 0;
   thrown = 0;
   private knock: { cause: CrashCause } | null = null;
-  private limbOf = new Map<Body, { part: Limb; who: RiderSpec }>();
+  private limbOf = new Map<Body, { part: Limb; who: RiderSpec; rider: Rider }>();
   private smashed = new Set<Prop>();
 
   constructor(level: LevelSpec, readonly crew: Member[], readonly vehicleSpec: VehicleSpec) {
     this.level = new Level(this.world, level);
+    /** The rider's part and the vehicle's, if that is what this contact is between. */
+    const pair = (c: Contact) => { const a = c.getFixtureA(), b = c.getFixtureB(), la = this.limbOf.get(a.getBody()), lb = this.limbOf.get(b.getBody()); return la && b.getFilterCategoryBits() === HIT.vehicle ? { rider: la.rider, mine: a, theirs: b } : lb && a.getFilterCategoryBits() === HIT.vehicle ? { rider: lb.rider, mine: b, theirs: a } : null; };
+    this.world.on('pre-solve', (contact) => { const p = pair(contact); if (p?.rider.passes(p.mine, p.theirs, -Math.min(0, ...(contact.getWorldManifold(null)?.separations ?? [])))) contact.setEnabled(false); });
+    this.world.on('end-contact', (contact) => { const p = pair(contact); p?.rider.parted(p.mine, p.theirs); });
     this.world.on('post-solve', (contact, impulse) => {
       const force = impulse.normalImpulses.reduce((a, b) => a + b, 0);
       for (const q of this.level.props) if (q.kind === 'bar' && (q.body === contact.getFixtureA().getBody() || q.body === contact.getFixtureB().getBody())) q.body.setGravityScale(1); // knocked off its posts
@@ -61,7 +65,7 @@ export class Game {
     const drop = Math.max(...w.map((q) => q.radius - q.at[1])) / ART, ground = Math.max(...w.map((q) => this.level.heightAt(x + q.at[0] / ART)));
     this.vehicle = new Vehicle(this.world, this.vehicleSpec, [x, ground + drop + 0.02]);
     this.riders = this.crew.map((c, i) => new Rider(this.world, c.spec, c.plan, this.vehicle, i ? this.vehicleSpec.crew![i - 1] : this.vehicleSpec));
-    this.limbOf = new Map(this.riders.flatMap((r) => LIMBS.map((l) => [r.body[l], { part: l, who: r.spec }] as const)));
+    this.limbOf = new Map(this.riders.flatMap((r) => LIMBS.map((l) => [r.body[l], { part: l, who: r.spec, rider: r }] as const)));
     const all = [this.vehicle.chassis, ...this.vehicle.wheels.map((q) => q.body), ...this.limbOf.keys()];
     this.vehicle.load = () => { let x = 0, y = 0, vx = 0, vy = 0, mass = 0; for (const b of all) { const k = b.getMass(), p = b.getWorldCenter(), v = b.getLinearVelocity(); mass += k; x += p.x * k; y += p.y * k; vx += v.x * k; vy += v.y * k; } return { x: x / mass, y: y / mass, vx: vx / mass, vy: vy / mass, mass }; };
     this.cause = null; this.knock = null; this.thrown = 0;

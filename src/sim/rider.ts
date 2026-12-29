@@ -86,7 +86,7 @@ export class Rider {
   /** The part of the rider's weight the seat carries at rest, N. */
   private weight: number;
   private pull = { hands: 0, seat: 0 };
-  private clear = new Set<Fixture>();
+  private overlaps = new Map<Fixture, Set<Fixture>>();
 
   constructor(private world: World, readonly spec: RiderSpec, readonly plan: BodyPlan, private vehicle: Vehicle, readonly place: Place = vehicle.spec) {
     this.legs = place.legs ?? SEATED; this.weight = WEIGHT * plan.size ** 2.4;
@@ -168,7 +168,7 @@ export class Rider {
 
   /** Before each physics step: shift weight, pedal, hold the torso up. */
   step(c: Controls, dt: number) {
-    if (!this.riding) { this.loose += dt; this.meetVehicle(); if (this.loose < 2.5) this.relax(); return; }
+    if (!this.riding) { this.loose += dt; if (this.loose < 2.5) this.relax(); return; }
     { const v = this.body.torso.getLinearVelocity(), k = -0.22 * (1 + 0.5 * c.stance) * this.plan.size ** 2 * v.length(); this.body.torso.applyForceToCenter({ x: v.x * k, y: v.y * k }, true); } // the wind: less of it when tucked down
     if (this.aloft) { this.fly(c, dt); return; }
     this.lean += clamp(c.lean - this.lean, -5 * dt, 5 * dt); this.stance01 += clamp(c.stance - this.stance01, -6 * dt, 6 * dt);
@@ -210,9 +210,10 @@ export class Rider {
     this.riding = false;
     this.scuff(true); for (const j of this.joints) j.setMotorSpeed(0);
     for (const j of this.aloft ? this.hands : [this.seat, ...this.hands, ...this.feet]) this.world.destroyJoint(j);
-    this.aloft = false;
+    this.aloft = false; this.meetVehicle();
     if (push) { // jumping clear: the rider goes up, the vehicle is pushed down just as hard
-      const a = this.vehicle.chassis.getAngle(), j = { x: -Math.sin(a) * push, y: Math.cos(a) * push };
+      const a = this.vehicle.chassis.getAngle(), { grip, feet } = this.place, inside = this.vehicle.spec.solid === 'all', up = push * (inside && grip ? 2.3 : grip || feet.kind !== 'deck' ? 1.8 : 1), back = (this.vehicle.spec.bail ?? (grip || feet.kind !== 'deck' ? 23 : 0)) * DEG; // up and back, to clear the saddle or the side
+      const j = { x: -Math.sin(a + back) * up, y: Math.cos(a + back) * up };
       this.body.torso.applyLinearImpulse(j, this.body.torso.getWorldCenter(), true);
       this.vehicle.chassis.applyLinearImpulse({ x: -j.x, y: -j.y }, this.vehicle.chassis.getWorldCenter(), true);
     }
@@ -260,16 +261,20 @@ export class Rider {
   /** Muscles go slack over the first moments of a fall. */
   private relax() { const k = Math.exp(-this.loose * 1.6), base = [14, 5, 4, 3, 2, 5, 4, 3, 2]; this.joints.forEach((j, i) => j.setMaxMotorTorque(base[i] * this.plan.size ** 3 * (0.25 + 2 * k))); }
 
-  /** Once a limb is clear of the vehicle the two can collide; doing it while they overlap would fling them apart. */
+  /** Off the vehicle, it is solid: to the whole body when it is something to sit inside or stand on, otherwise to the head and torso only. */
   private meetVehicle() {
-    const parts = [this.vehicle.chassis, ...this.vehicle.wheels.map((w) => w.body)];
-    for (const name of LIMBS) for (let f = this.body[name].getFixtureList(); f; f = f.getNext()) {
-      if (this.clear.has(f)) continue;
-      const a = f.getAABB(0);
-      const touching = parts.some((b) => { for (let g = b.getFixtureList(); g; g = g.getNext()) { const q = g.getAABB(0); if (a.lowerBound.x < q.upperBound.x && q.lowerBound.x < a.upperBound.x && a.lowerBound.y < q.upperBound.y && q.lowerBound.y < a.upperBound.y) return true; } return false; });
-      if (touching) continue;
-      f.setFilterData({ groupIndex: 0, categoryBits: HIT.rider, maskBits: HIT.ground | HIT.prop | HIT.vehicle });
-      this.clear.add(f);
+    const all = this.vehicle.spec.solid === 'all';
+    for (const name of LIMBS) {
+      this.body[name].setBullet(all); // the sides are thin
+      if (all || name === 'torso' || name === 'head') for (let f = this.body[name].getFixtureList(); f; f = f.getNext()) f.setFilterData({ groupIndex: 0, categoryBits: HIT.rider, maskBits: HIT.ground | HIT.prop | HIT.vehicle });
     }
   }
+  /** Parts that already overlapped when the rider came off pass through each other until they have separated, or they would be flung apart. */
+  passes(mine: Fixture, theirs: Fixture, depth: number) {
+    const through = this.overlaps.get(mine);
+    if (through?.has(theirs)) return true;
+    if (this.loose > 0.03 || depth < 0.03) return false;
+    this.overlaps.set(mine, (through ?? new Set()).add(theirs)); return true;
+  }
+  parted(mine: Fixture, theirs: Fixture) { this.overlaps.get(mine)?.delete(theirs); }
 }

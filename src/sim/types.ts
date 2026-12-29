@@ -33,6 +33,10 @@ export interface Place {
 }
 export interface VehicleSpec extends Place {
   name: string; art: string; blurb: string; mass: number; hull: P[][]; wheels: WheelSpec[];
+  /** `all`: the whole body collides with it after a spill, for things to sit inside or stand on. Otherwise only head and torso do, so limbs don't snag. */
+  solid?: 'all';
+  /** Which way the rider jumps when bailing out, in degrees back from straight up. Negative is forwards, for a seat with a back. */
+  bail?: number;
   /** Whose vehicle it is. */
   rider: string;
   /** The course to suggest, for things that cannot go anywhere on their own. */
