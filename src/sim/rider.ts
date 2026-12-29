@@ -227,7 +227,7 @@ export class Rider {
     const { hop } = this.place;
     let want = this.place.legs ? -this.vehicle.kicking * 95 : 0, rate = 1100; // a kicking leg has to reach the ground, so the hips come down for it
     if (hop) {
-      if (c.stance < -0.5) { want = -hop.crouch; this.crouch = Math.min(1, this.crouch + dt * 6); this.hopping = 0; }
+      if (c.stance < -0.5) { want = hop.crouch * c.stance; this.crouch = Math.min(1, this.crouch + dt * 6); this.hopping = 0; }
       else if (this.crouch > 0.2) { this.hopping = HOP.push + HOP.tuck; this.crouch = 0; this.freely = !!hop.free && !(hop.ollie && c.lean < -0.3); }
       if (this.hopping > 0) {
         this.hopping -= dt;

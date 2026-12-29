@@ -9,7 +9,7 @@ import { Vehicle } from './vehicle';
 export const DT = 1 / 120;
 /** Knock (N s) that breaks a crate. */
 const CRATE = 7;
-export type CrashCause = 'head' | 'body' | 'grip' | 'jumped' | 'fell' | 'missed';
+export type CrashCause = 'head' | 'body' | 'grip' | 'jumped' | 'fell' | 'missed' | 'toppled';
 export type GameEvent = { type: 'crash'; cause: CrashCause } | { type: 'thud'; x: number; y: number; force: number; rider: boolean } | { type: 'smash'; x: number; y: number } | { type: 'checkpoint' } | { type: 'finish' };
 
 export interface Member { spec: RiderSpec; plan: BodyPlan }
@@ -31,6 +31,7 @@ export class Game {
   /** Where the rider came off, to measure the flight. */
   private offAt = 0;
   thrown = 0;
+  private lying = 0;
   private knock: { cause: CrashCause } | null = null;
   private limbOf = new Map<Body, { part: Limb; who: RiderSpec; rider: Rider }>();
   private smashed = new Set<Prop>();
@@ -68,7 +69,7 @@ export class Game {
     this.limbOf = new Map(this.riders.flatMap((r) => LIMBS.map((l) => [r.body[l], { part: l, who: r.spec, rider: r }] as const)));
     const all = [this.vehicle.chassis, ...this.vehicle.wheels.map((q) => q.body), ...this.limbOf.keys()];
     this.vehicle.load = () => { let x = 0, y = 0, vx = 0, vy = 0, mass = 0; for (const b of all) { const k = b.getMass(), p = b.getWorldCenter(), v = b.getLinearVelocity(); mass += k; x += p.x * k; y += p.y * k; vx += v.x * k; vy += v.y * k; } return { x: x / mass, y: y / mass, vx: vx / mass, vy: vy / mass, mass }; };
-    this.cause = null; this.knock = null; this.thrown = 0;
+    this.cause = null; this.knock = null; this.thrown = 0; this.lying = 0;
   }
 
   /** The point the camera and the course care about. */
@@ -83,14 +84,16 @@ export class Game {
 
   step(input: Controls) {
     const c = this.rider.riding && !this.finished ? input : { ...REST, brake: this.finished ? 1 : 0 };
-    const { stance } = this.vehicleSpec, front = stance ? { ...c, stance: 0 } : c;
-    this.vehicle.step(c, DT); this.riders.forEach((r, i) => r.step(i && stance === 'crew' ? { ...front, lean: c.stance } : front, DT));
+    this.vehicle.parked = this.finished; this.vehicle.step(c, DT); for (const r of this.riders) r.step(c, DT);
     this.world.step(DT, 20, 14);
     if (!this.finished) this.time += DT;
     if (c.eject) this.crash('jumped');
     if (this.knock) this.crash(this.knock.cause);
     if (this.riders.map((r) => r.overloaded(DT)).includes(true)) this.crash('grip');
     if (this.rider.missed) this.crash('missed');
+    // Lying on its side or back and going nowhere is a fall, even if nothing hit hard.
+    const { chassis, wheels, empty } = this.vehicle, down = !empty && Math.cos(chassis.getAngle()) < 0.35 && chassis.getLinearVelocity().length() < 0.6 && !wheels.some((w) => this.vehicle.onGround(w));
+    this.lying = down ? this.lying + DT : 0; if (this.lying > 1) this.crash('toppled');
     this.knock = null;
     for (const q of this.smashed) { const p = q.body.getPosition(); this.events.push({ type: 'smash', x: p.x, y: p.y }); this.level.smash(q); }
     this.smashed.clear();

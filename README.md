@@ -7,24 +7,26 @@ A side-on physics game in the spirit of Happy Wheels and the old Trials games. P
     npm test         # physics and level checks, no browser needed
     npm run build    # playable copy in dist/ (serve it; it won't run from a file:// link)
 
-| Key | Does |
-|---|---|
-| Up, Down | Power and brake |
-| Left, Right / A, D | Lean back, forward |
-| W, S (or Space) | Stand tall, crouch. Letting go of a crouch is a spring, on things light enough to jump. |
-| E | Bail out |
-| R / Enter | Try again from the last checkpoint |
-| Esc | Menu |
+| | Keyboard | Gamepad |
+|---|---|---|
+| Weight up / down | W / S | Left or right stick, up / down |
+| Weight back / forward | A / D | Left stick, left / right |
+| Power | Shift or Space | Right trigger |
+| Brake | Ctrl | Left trigger |
+| Bail out | E | B |
+| Try again from the last checkpoint | R | Y |
+| Menu | Esc | Menu button |
 
-Every vehicle uses those three axes in its own way, and the bottom of the screen says how. The ones that differ most:
+The arrow keys do the same as WASD. The bottom of the screen says what each input does on the vehicle you are on; one that isn't mentioned does nothing there. Letting go of a crouch is a spring, on things light enough to jump. The ones that differ most:
 
+- **Skateboard, kick scooter and office chair:** one press is one kick. On a key, hold it longer for a harder kick; on a trigger, pull it further.
 - **Boards:** crouch and let go, and the rider jumps alone while the board rolls on underneath. Lean back as you let go and the board comes along.
-- **Pogo stick:** no power keys. Aim the stick in the air, crouch, and let go just as it lands to bounce higher.
+- **Pogo stick:** aim it in the air, crouch, and let go just as it lands to bounce higher.
 - **Unicycle:** pedal and lean to stay under yourself. Holding one key down is a fall.
-- **Tandem:** W and S lean the rider at the back.
-- **Shopping trolley:** W and S aim the leaf blower, which is weak.
-- **Office chair:** shuffling the feet barely moves it on the flat, so it wants a hill too.
-- **Bathtub and soapbox racer:** a brake and nothing else. They need a hill.
+- **Shopping trolley:** the leaf blower is weak and always on. Power and brake swing it round.
+- **Office chair, bathtub and soapbox racer:** little or no power of their own. They need a hill.
+
+Ctrl+W closes a browser tab, so ride in full screen (on by default), where Chrome and Edge let the game keep it. In a window the browser asks before closing.
 
 Not every vehicle can finish every course.
 
@@ -36,6 +38,7 @@ The rider is a ragdoll the whole time. Riding is a few extra joints: a sprung se
 |---|---|
 | `src/data` | Riders, vehicles and courses. Tune here first. |
 | `src/sim` | The physics (Planck, a Box2D port). No drawing, so tests can play whole courses. |
+| `src/input.ts` | Keyboard and gamepad. |
 | `src/view` | Drawing. Rigby2D draws the rider and vehicle in the pose the physics gives. |
 | `art` | Scripts that make the figures. `npm run art` rebuilds `assets/`. |
 | `vendor/rigby2d` | Rigby2D's web runtime. |
@@ -46,5 +49,5 @@ The rider is a ragdoll the whole time. Riding is a few extra joints: a sprung se
 ## Adding things
 
 - **A course:** add a file to `src/data/levels`. It is a list of pieces laid end to end; `src/sim/level.ts` lists them all.
-- **A vehicle:** add it to `src/data/vehicles.json`, draw it in `art/vehicles.py`, give it bones in `art/rigs.py`, and add it to `art/build.sh`. Give it a `rider` of its own; other adults can be swapped in. `src/sim/types.ts` explains every field. The ones that make a vehicle feel different: `engine` (motor, `kick`, `thrust`, `pogo`, `unicycle`), `hop` (can it jump, with or without the rider), `stance` (what W and S do), `crew` (more riders), `closed` (only its own riders fit), `only` (a short list of who fits), `course` (the one to suggest). `grip: null` means no handlebars, so the arms balance instead; `legs` sets how a standing rider's knees soak up landings (`npx vite-node test/drop.ts` measures it).
+- **A vehicle:** add it to `src/data/vehicles.json`, draw it in `art/vehicles.py`, give it bones in `art/rigs.py`, and add it to `art/build.sh`. Give it a `rider` of its own; other adults can be swapped in. `src/sim/types.ts` explains every field. The ones that make a vehicle feel different: `engine` (motor, `kick`, `thrust`, `pogo`, `unicycle`), `hop` (can it jump, with or without the rider), `crew` (more riders), `closed` (only its own riders fit), `only` (a short list of who fits), `course` (the one to suggest). `does` is the hint text for each input. `grip: null` means no handlebars, so the arms balance instead; `legs` sets how a standing rider's knees soak up landings (`npx vite-node test/drop.ts` measures it).
 - **A rider:** add an entry to `PEOPLE` in `art/crew.py` (clothes, skin, hair, size), a head to one of the sheets in `art/src`, a line in `art/build.sh`, and the rider to `src/data/riders.json`. `bash art/build.sh gran pogo` rebuilds only those two. Long hair and capes are bone chains (`TAILS` in `art/people.py`) that swing in the game. The physics reads limb lengths from the rig.

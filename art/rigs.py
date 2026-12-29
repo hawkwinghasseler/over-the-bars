@@ -94,6 +94,7 @@ elif KIND in('chair','tub','trolley','soapbox'):
     if KIND=='chair':W('')
     if KIND=='trolley':W('')
     for n in under:slot(n,'chassis',n)
+    if KIND=='trolley':bone('blower','chassis',(-400,170));slot('blower','blower','blower')
     if KIND in('tub','soapbox'):slot('over_legs','chassis','legs');W('over_');slot('over_front','chassis','front')
     else:
         for n in front:slot('over_'+n,'chassis',n)

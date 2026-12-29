@@ -1,0 +1,69 @@
+import type { Controls, VehicleSpec } from './sim/types';
+import { clamp } from './sim/units';
+
+/** Weight is WASD, or the arrows for the other hand. Power has a second key because tapping Shift five times opens a Windows prompt. */
+const KEYS = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], back: ['KeyA', 'ArrowLeft'], forward: ['KeyD', 'ArrowRight'], power: ['ShiftLeft', 'ShiftRight', 'Space'], brake: ['ControlLeft', 'ControlRight'] };
+const OURS = new Set([...Object.values(KEYS).flat(), 'KeyE', 'KeyR', 'Enter', 'Escape']);
+/** Buttons of a standard gamepad. */
+const PAD = { a: 0, b: 1, y: 3, brake: 6, power: 7, menu: 9, up: 12, down: 13, left: 14, right: 15 } as const;
+export type Press = 'bail' | 'retry' | 'menu' | 'select' | 'up' | 'down' | 'left' | 'right';
+
+/** A stick's reading with the slack in the middle taken out. */
+const stick = (v = 0) => clamp((Math.abs(v) - 0.18) / 0.77, 0, 1) * Math.sign(v);
+const stronger = (a: number, b: number) => (Math.abs(b) > Math.abs(a) ? b : a);
+
+/** Keyboard and gamepad. `press` is called once for each button that is not held for a while. */
+export class Input {
+  /** What was used last, for the hints on screen. */
+  device: 'keys' | 'pad' = 'keys';
+  private held = new Set<string>();
+  private down = new Set<string>();
+
+  constructor(private playing: () => boolean, private press: (p: Press) => void) {
+    addEventListener('keydown', (e) => {
+      if (!playing() || e.metaKey || e.altKey || !OURS.has(e.code)) return;
+      e.preventDefault(); // Ctrl is the brake, so Ctrl+S must not save the page
+      if (e.repeat) return;
+      this.device = 'keys'; this.held.add(e.code);
+      if (e.code === 'KeyE') press('bail'); else if (e.code === 'KeyR' || e.code === 'Enter') press('retry'); else if (e.code === 'Escape') press('menu');
+    });
+    addEventListener('keyup', (e) => this.held.delete(e.code));
+    addEventListener('blur', () => this.clear());
+    // Braking while standing up is Ctrl+W, which closes the tab. In full screen the game may keep it (Chrome, Edge); otherwise the browser asks first.
+    addEventListener('beforeunload', (e) => { if (playing() && KEYS.brake.some((k) => this.held.has(k))) e.preventDefault(); this.clear(); });
+  }
+  clear() { this.held.clear(); }
+
+  private pad() { return navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard') ?? null; }
+
+  /** Once a frame: buttons that count when they go down. */
+  poll() {
+    const p = this.pad(), now = new Set<string>(); if (!p) { this.down.clear(); return; }
+    for (const [name, i] of Object.entries(PAD)) if (p.buttons[i]?.pressed) now.add(name);
+    const x = stick(p.axes[0]), y = stick(p.axes[1]);
+    if (!this.playing()) { if (y < -0.6) now.add('up'); if (y > 0.6) now.add('down'); if (x < -0.6) now.add('left'); if (x > 0.6) now.add('right'); }
+    if (now.size || x || y) this.device = 'pad';
+    const fresh = [...now].filter((n) => !this.down.has(n)); this.down = now;
+    for (const n of fresh) {
+      if (n === 'menu') this.press('menu');
+      else if (this.playing()) { if (n === 'b') this.press('bail'); else if (n === 'y') this.press('retry'); }
+      else if (n === 'a') this.press('select');
+      else if (n === 'up' || n === 'down' || n === 'left' || n === 'right') this.press(n);
+    }
+  }
+
+  read(): Omit<Controls, 'eject'> {
+    const on = (k: keyof typeof KEYS) => (KEYS[k].some((c) => this.held.has(c)) ? 1 : 0), p = this.pad(), button = (i: number) => p?.buttons[i]?.value ?? 0;
+    const pull = button(PAD.power), power = pull > 0.05 ? pull : 0, slow = button(PAD.brake), key = on('power');
+    const lean = stronger(stick(p?.axes[0]), button(PAD.right) - button(PAD.left)), stance = stronger(stronger(-stick(p?.axes[1]), -stick(p?.axes[3])), button(PAD.up) - button(PAD.down));
+    return { throttle: Math.max(key, power), analog: !key && power > 0, brake: Math.max(on('brake'), slow > 0.05 ? slow : 0), lean: clamp(on('forward') - on('back') + lean, -1, 1), stance: clamp(on('up') - on('down') + stance, -1, 1) };
+  }
+}
+
+/** The line of hints at the bottom of the screen. */
+export function hints({ does, engine }: VehicleSpec, device: Input['device']) {
+  const pad = device === 'pad', name = pad ? { power: 'RT', brake: 'LT', lean: 'Stick left / right', up: 'Stick up', down: 'Stick down' } : { power: 'Shift or Space', brake: 'Ctrl', lean: 'A / D', up: 'W', down: 'S' };
+  const kick = engine.kick && pad ? { power: does.power?.replace(/:.*/, ': pull further for a harder one') } : {}, what = { ...does, ...kick };
+  const lines = (['power', 'brake', 'lean', 'up', 'down'] as const).filter((k) => what[k]).map((k) => `${name[k]} ${what[k]}`);
+  return [...lines, ...(pad ? ['B bail out', 'Y retry', 'Menu button for the menu'] : ['E bail out', 'R retry', 'Esc menu'])].join(' · ');
+}

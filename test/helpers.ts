@@ -48,7 +48,11 @@ export function pilot(g: Game, target: number): Controls {
   }
   // No jumping: lean back to lift the front wheel onto it.
   if (!hop && engine.power && g.vehicle.wheels[0].spec.radius < 135 && !air && near(v.x * 0.27)) tip = -1;
-  // Jets lift the front over things, then the back.
-  if (engine.thrust && !air) { const nose = g.vehicle.chassis.getAngle() - slope; if (near(Math.max(1.1, v.x * 0.3))) { stance = tip = nose < 0.22 ? -1 : 0; } else if (nose > 0.1 && (g.level.props.some((p) => p.kind === 'log' && Math.abs(p.body.getPosition().x - x) < 0.6) || g.level.heightAt(x + 0.4) - g.level.heightAt(x - 0.6) > 0.08)) { stance = 1; tip = 1; } }
-  return { ...REST, stance, throttle: !air && !looping && v.x < target ? 1 : 0, brake: v.x > target + 2 && !air ? 0.5 : 0, lean: tip };
+  if (engine.thrust) { // the jet lifts the front over things, then the back, and otherwise just pushes
+    const nose = g.vehicle.chassis.getAngle() - slope; let throttle = 0, brake = v.x > target + 1 ? 1 : 0;
+    if (!air) { if (near(Math.max(1.1, v.x * 0.3))) { brake = 0.3; tip = nose < 0.22 ? -1 : 0; } else if (nose > 0.1 && (g.level.props.some((p) => p.kind === 'log' && Math.abs(p.body.getPosition().x - x) < 0.6) || g.level.heightAt(x + 0.4) - g.level.heightAt(x - 0.6) > 0.08)) { throttle = 0.6; brake = 0; tip = 1; } }
+    return { ...REST, throttle, brake, lean: tip || 0.001 };
+  }
+  const go = !air && !looping && v.x < target && !(engine.kick && g.vehicle.stroke >= 0.5);
+  return { ...REST, stance, throttle: go ? 1 : 0, brake: v.x > target + 2 && !air ? 0.5 : 0, lean: tip };
 }

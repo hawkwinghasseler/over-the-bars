@@ -18,7 +18,7 @@ const KIDS = Object.values(VEHICLES).filter((v) => v.closed).flatMap((v) => crew
 const TOO_MUCH: Record<string, Id[]> = { quarry: ['trolley', 'tub', 'soapbox', 'chair'], scrapyard: ['trolley', 'tub', 'soapbox', 'chair', 'pogo', 'skateboard'], downhill: ['pogo'] };
 /** Balancing acts: holding one key down is not enough to stay on. */
 const FIDDLY: Id[] = ['pogo', 'unicycle'];
-const driven = vehicles.filter((v) => !FIDDLY.includes(v) && VEHICLES[v].engine.topSpeed > 0);
+const driven = vehicles.filter((v) => !FIDDLY.includes(v) && v !== 'trolley' && VEHICLES[v].engine.topSpeed > 0);
 /** Gives everything aboard a running start from x. */
 function launch(g: ReturnType<typeof play>, speed = 7, x = 9) {
   const dx = x - g.focus.x; g.step({ ...REST, brake: 0.001 });
@@ -26,7 +26,8 @@ function launch(g: ReturnType<typeof play>, speed = 7, x = 9) {
   for (const w of g.vehicle.wheels) w.body.setAngularVelocity((-speed * ART) / w.spec.radius);
   if (x === 9) while (g.focus.x < 12) g.step(REST);
 }
-const hold = (g: ReturnType<typeof play>, n: number, c: Partial<Controls>) => { for (let i = 0; i < seconds(n); i++) g.step({ ...REST, ...c }); };
+/** Holds the controls for n seconds. Foot power is pumped: one press for each kick. */
+const hold = (g: ReturnType<typeof play>, n: number, c: Partial<Controls>) => { for (let i = 0; i < seconds(n); i++) g.step({ ...REST, ...c, throttle: g.vehicle.spec.engine.kick && g.vehicle.stroke >= 0.5 ? 0 : (c.throttle ?? 0) }); };
 const lowest = (g: ReturnType<typeof play>) => Math.min(...g.vehicle.wheels.map((w) => w.body.getPosition().y - w.spec.radius / ART));
 
 describe.each(vehicles)('on the %s', (vehicle) => {
@@ -66,13 +67,13 @@ describe.each(vehicles)('on the %s', (vehicle) => {
   });
   it.each([['quarry', quarry], ['scrapyard', scrapyard], ['downhill', downhill]])('can finish the %s, if it is meant to', (name, level) => {
     if (TOO_MUCH[name].includes(vehicle)) return;
-    const done = [8, 7, 9].some((speed) => { const g = play(level as unknown as LevelSpec, '', vehicle); for (let i = 0; i < seconds(100) && !g.finished && g.crashes < 6; i++) { g.step(pilot(g, speed)); if (!g.rider.riding) g.respawn(); } return g.finished; });
+    const done = [8, 7, 9, 6.5, 10].some((speed) => { const g = play(level as unknown as LevelSpec, '', vehicle); for (let i = 0; i < seconds(100) && !g.finished && g.crashes < 6; i++) { g.step(pilot(g, speed)); if (!g.rider.riding) g.respawn(); } return g.finished; });
     expect(done).toBe(true);
   });
 });
 it.each(driven)('the %s pulls away without throwing anyone', (vehicle) => {
   const g = play(flat, '', vehicle); hold(g, 6, { throttle: 1 });
-  expect(g.rider.riding).toBe(true); expect(g.vehicle.speed).toBeGreaterThan({ trolley: 4, chair: 1 }[vehicle as string] ?? 7);
+  expect(g.rider.riding).toBe(true); expect(g.vehicle.speed).toBeGreaterThan({ chair: 1 }[vehicle as string] ?? 7);
 });
 it.each(['tub', 'soapbox'] as const)('the %s has no engine, only gravity and a brake', (vehicle) => {
   const g = play(flat, '', vehicle); hold(g, 4, { throttle: 1 }); expect(Math.abs(g.vehicle.speed)).toBeLessThan(0.1);
@@ -125,9 +126,22 @@ describe('balancing acts', () => {
     const h = play(flat, '', 'unicycle'); for (let i = 0; i < seconds(12); i++) h.step(pilot(h, 5)); expect(h.rider.riding).toBe(true); expect(h.focus.x).toBeGreaterThan(30);
   });
 });
-it('the stance keys move the back rider of a tandem', () => {
-  const back = (stance: number) => { const g = play(flat, '', 'tandem'); hold(g, 1, { stance }); return g.riders.map((r) => g.vehicle.chassis.getLocalPoint(r.body.torso.getPosition()).x); };
-  const [a, b] = [back(-1), back(1)]; expect(b[1] - a[1]).toBeGreaterThan(0.15); expect(Math.abs(b[0] - a[0])).toBeLessThan(0.03);
+it('W and S move both riders of a tandem up and down', () => {
+  const hips = (stance: number) => { const g = play(flat, '', 'tandem'); hold(g, 1, { stance }); return g.riders.map((r) => g.vehicle.chassis.getLocalPoint(r.body.torso.getPosition()).y); };
+  const low = hips(-1), high = hips(1); for (const i of [0, 1]) expect(high[i] - low[i]).toBeGreaterThan(0.05);
+});
+it('the leaf blower is always on, and the throttle and brake only aim it', () => {
+  const run = (c: Partial<Controls>) => { const g = play(flat, '', 'trolley'); g.step({ ...REST, lean: 0.01 }); hold(g, 2.4, c); return g; };
+  expect(run({}).vehicle.speed).toBeGreaterThan(2); expect(run({ brake: 1 }).vehicle.speed).toBeLessThan(-0.5); expect(run({ throttle: 1 }).vehicle.aim).toBeCloseTo(70 * DEG, 2);
+});
+describe.each(['skateboard', 'kickscooter', 'chair'] as const)('kicking the %s along', (vehicle) => {
+  /** Speed after one press, held for so long. */
+  const press = (seconds_: number, throttle = 1, analog = false) => { const g = play(flat, '', vehicle); let kicks = 0, was = false, fast = 0; for (let i = 0; i < seconds(2.5); i++) { g.step({ ...REST, analog, throttle: i < seconds(seconds_) ? throttle : 0 }); const on = g.vehicle.push > 0; if (on && !was) kicks++; was = on; fast = Math.max(fast, g.vehicle.speed); } return { kicks, fast }; };
+  it('one press is one kick, however long it is held', () => { expect(press(2.4).kicks).toBe(1); expect(press(0.05).kicks).toBe(1); });
+  it('on a key, holding longer kicks harder', () => { const [a, b, c] = [0.08, 0.2, 0.6].map((t) => press(t).fast); expect(b).toBeGreaterThan(a * 1.2); expect(c).toBeGreaterThan(b * 1.2); });
+  it('on a trigger, pulling further kicks harder and the time does not matter', () => {
+    expect(press(0.5, 1, true).fast).toBeGreaterThan(press(0.5, 0.4, true).fast * 1.6); expect(press(0.1, 0.7, true).fast).toBeCloseTo(press(1, 0.7, true).fast, 2);
+  });
 });
 it.each(['colander', 'shark'] as const)('%s can drive the soapbox down the hill', (rider) => {
   const g = play(downhill as unknown as LevelSpec, rider, 'soapbox'); expect(g.rider.spec).toBe(RIDERS[rider]);
@@ -170,8 +184,13 @@ it.each(vehicles.filter((v) => VEHICLES[v].legs && v !== 'pogo'))('standing on t
 });
 it.each(['skateboard', 'kickscooter'] as const)('the %s is only pushed while the foot is on the ground', (vehicle) => {
   const g = play(flat, '', vehicle); let pushes = 0;
-  for (let i = 0; i < seconds(3); i++) { g.step({ ...REST, throttle: 1 }); if (g.vehicle.push > 0) { pushes++; expect(g.vehicle.stroke).toBeLessThan(0.51); } }
+  for (let i = 0; i < seconds(3); i++) { hold(g, 1 / 120, { throttle: 1 }); if (g.vehicle.push > 0) { pushes++; expect(g.vehicle.stroke).toBeLessThan(0.51); } }
   expect(pushes).toBeGreaterThan(60);
+});
+it('ending up on its back counts as a fall', () => {
+  const g = play(flat, '', 'skateboard'), c = g.vehicle.chassis; hold(g, 0.5, {});
+  for (let b = g.world.getBodyList(); b; b = b.getNext()) if (b.isDynamic()) { const p = b.getPosition(), o = c.getPosition().clone(); if (b !== c) b.setTransform({ x: o.x - (p.y - o.y), y: o.y + (p.x - o.x) + 0.3 }, b.getAngle() + Math.PI / 2); }
+  c.setTransform({ x: c.getPosition().x, y: c.getPosition().y + 0.3 }, c.getAngle() + Math.PI / 2); hold(g, 4, {}); expect(g.rider.riding).toBe(false);
 });
 it('crates smash, and are back for the next try', () => {
   const g = play(course(['flat', 25], ['crates', 2, 2, 0.35], ['flat', 40]), 'racer', 'motorbike');

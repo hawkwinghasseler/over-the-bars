@@ -41,18 +41,16 @@ export interface VehicleSpec extends Place {
   rider: string;
   /** The course to suggest, for things that cannot go anywhere on their own. */
   course?: string;
-  /** What to press, for the bottom of the screen. */
-  keys: string;
-  /** What the stance keys do when they do not move the rider in front: the second rider leans, or the jet is aimed. */
-  stance?: 'crew' | 'aim';
+  /** What each input does here, for the bottom of the screen. Leave out what it cannot do. */
+  does: { power?: string; brake?: string; lean?: string; up?: string; down?: string };
   /** Riders behind the first, each with a place of their own. */
   crew?: (Place & { rider: string })[];
   /** True when only its own riders fit. */
   closed?: boolean;
   /** The only riders who fit, one at a time. */
   only?: string[];
-  engine: { torque: number; power: number; topSpeed: number; drag: number; /** Pushed along with a foot: newtons during the push, pushes a second. */ kick?: { force: number; rate: number };
-    /** Pushed by a jet of air from this point: newtons, and how far it can be aimed up or down in degrees. */ thrust?: { force: number; at: P; aim: number };
+  engine: { torque: number; power: number; topSpeed: number; drag: number; /** Pushed along with a foot, one push for each press: newtons at the hardest, and seconds the longest push takes. */ kick?: { force: number; time: number };
+    /** Always pushed by a jet of air from this point: newtons, and how far power and brake swing its push, in degrees. */ thrust?: { force: number; at: P; aim: [number, number] };
     /** One wheel. `assist` is how much of the balancing is done for the player: 1 never falls, 0 falls like a stick. `pedal` is N m. */ unicycle?: { assist: number; pedal: number };
     /** A sprung stick: share of the landing speed it gives back, what a perfectly timed push adds, the slowest and fastest take-off (m/s), and how far it can be aimed (degrees). */ pogo?: { keep: number; push: number; idle: number; most: number; aim: number } }; brake: number; leanTorque: number;
   /** Torque (N m) the rider uses to keep level in the air when not leaning, for things too tippy to land otherwise. */
@@ -63,7 +61,8 @@ export function crewOf(v: VehicleSpec, first = ''): string[] {
   const front = first || v.rider;
   return [front, ...(v.crew ?? []).map((c) => (c.rider === front ? v.rider : c.rider))];
 }
-export interface Controls { throttle: number; brake: number; /** -1 back, 1 forward. */ lean: number; /** -1 crouched, 1 standing tall. Letting go of a crouch is a spring. */ stance: number; eject: boolean }
+/** Each from 0 or -1 to 1; anything in between comes from a stick or trigger. */
+export interface Controls { throttle: number; /** The throttle has a range, so how far it is pressed counts and not how long. */ analog?: boolean; brake: number; /** -1 back, 1 forward. */ lean: number; /** -1 crouched, 1 standing tall. Letting go of a crouch is a spring. */ stance: number; eject: boolean }
 export const REST: Controls = { throttle: 0, brake: 0, lean: 0, stance: 0, eject: false };
 /** Collision groups. */
 export const HIT = { ground: 1, vehicle: 2, rider: 4, prop: 8 } as const;

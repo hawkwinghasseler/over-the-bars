@@ -26,6 +26,12 @@ export class Vehicle {
   /** The kicking foot: where it is in its stroke (first half on the ground, second half swinging forward) and how far it has left the deck, 0..1. */
   stroke = 0;
   kicking = 0;
+  private wasPressed = false;
+  /** Seconds left to act on the last press, and how hard this push is. */
+  private asked = 0;
+  private pull = 0;
+  /** Which way the jet pushes, in radians from straight ahead. */
+  aim = 0;
   /** Newtons the ground is giving the kicking foot right now. The rider's body takes it. */
   push = 0;
   /** 0..1, for the engine note and pedalling. */
@@ -35,6 +41,8 @@ export class Vehicle {
   load: () => { x: number; y: number; vx: number; vy: number; mass: number } = () => { const p = this.chassis.getWorldCenter(), v = this.chassis.getLinearVelocity(); return { x: p.x, y: p.y, vx: v.x, vy: v.y, mass: this.spec.mass }; };
   /** Nobody is touching it: the rider has jumped off and means to land on it again. */
   empty = false;
+  /** Past the finish: engines off. */
+  parked = false;
   /** Someone holds it upright at the start until the player does something. */
   ready = false;
   /** Pogo: seconds since the legs last pushed, how good a push it was, and how fast it came down. */
@@ -48,7 +56,9 @@ export class Vehicle {
   private rise = 0;
   /** The legs' push, N. */
   private drive = 0;
-  private stance = 0;
+  /** The extremes the legs last reached, to tell a push from a wobble of the stick. */
+  private dip = 0;
+  private armed = true;
 
   constructor(world: World, readonly spec: VehicleSpec, at: P) {
     const filter = { filterCategoryBits: HIT.vehicle, filterMaskBits: HIT.ground | HIT.prop | HIT.rider };
@@ -71,14 +81,29 @@ export class Vehicle {
   /** Height of the ground below the deck, in art units, with the wheels at rest. */
   get groundLine() { return Math.max(...this.spec.wheels.map((w) => w.at[1] - w.radius)); }
 
+  /**
+   * One press, one push. With a trigger, how far it is pulled sets the force and the foot always finishes its stroke.
+   * With a key, the foot pushes for as long as it is held, so a tap is a dab and a long press is a shove.
+   */
   private kick(c: Controls, dt: number) {
     const kick = this.spec.engine.kick; this.push = 0; if (!kick) return;
-    const grounded = this.wheels.some((w) => this.onGround(w)), going = c.throttle > 0 && !this.empty && c.stance > -0.5 && grounded && this.speed < this.spec.engine.topSpeed;
-    this.kicking = clamp(this.kicking + (going || (this.kicking > 0 && this.stroke < 0.5 && grounded) ? 7 : -5) * dt, 0, 1);
-    if (this.kicking === 0) { this.stroke = 0; return; }
-    this.stroke = (this.stroke + kick.rate * dt) % 1; this.effort = going ? 1 : 0;
-    // A slow kick is a hard one: there is time to lean into it.
-    if (going && this.stroke < 0.5) this.push = kick.force * (1 + 1.4 * clamp(1 - this.speed / 5, 0, 1)) * Math.sin(this.stroke * 2 * Math.PI) * this.kicking;
+    const pressed = c.throttle > 0.05, grounded = this.wheels.some((w) => this.onGround(w));
+    if (pressed && !this.wasPressed) this.asked = 0.3; else this.asked -= dt; // a press just before landing or mid-stroke still counts
+    this.wasPressed = pressed;
+    if (this.asked > 0 && this.kicking === 0 && grounded && !this.empty && c.stance > -0.5) { this.asked = 0; this.stroke = 0; this.pull = 0; this.kicking = 0.01; }
+    if (this.kicking === 0) return;
+    if (c.stance < -0.5 || this.empty) { this.kicking = Math.max(0, this.kicking - dt * 14); if (!this.kicking) this.stroke = 0; return; } // crouching brings the foot straight back on
+    if (this.stroke < 0.5) {
+      this.kicking = Math.min(1, this.kicking + dt * 14); this.pull = Math.max(this.pull, c.throttle);
+      this.stroke += (dt / kick.time) * 0.5;
+      if ((!c.analog && !pressed && this.kicking === 1) || !grounded) this.stroke = Math.max(this.stroke, 1 - this.stroke); // foot up, and back the way it came
+      // A slow kick is a hard one: there is time to lean into it.
+      else if (this.stroke < 0.5 && this.speed < this.spec.engine.topSpeed) { this.push = this.pull * kick.force * (1 + 0.6 * clamp(1 - this.speed / 5, 0, 1)) * Math.sin(this.stroke * 2 * Math.PI) * this.kicking; this.effort = this.pull; }
+    } else {
+      this.stroke += dt / 0.6;
+      if (this.stroke > 0.85) this.kicking = Math.max(0, this.kicking - dt * 11);
+      this.stroke = this.kicking ? Math.min(1, this.stroke) : 0;
+    }
   }
 
   onGround(wheel: Wheel) {
@@ -88,23 +113,25 @@ export class Vehicle {
 
   step(c: Controls, dt: number) {
     const { engine, brake, leanTorque, steady } = this.spec;
-    const reversing = c.brake > 0 && c.throttle === 0 && this.speed < 0.6;
+    const braking = engine.thrust && !this.parked ? 0 : c.brake, reversing = braking > 0 && c.throttle === 0 && this.speed < 0.6;
     this.effort = 0; this.ready ||= !!(c.throttle || c.brake || c.lean || c.stance);
     for (const w of this.wheels) {
       this.suspend(w);
       const spin = Math.abs(w.joint.getJointSpeed()), r = w.spec.radius / ART;
       let speed = 0, torque = engine.drag;
-      if (reversing) { if (w.spec.drive && !(this.spec.feet.kind === 'pedals' && this.spec.feet.fixed)) { speed = 2.5 / r; torque = engine.torque * 0.4; } else torque = brake * c.brake; }
-      else if (c.brake > 0) torque = brake * c.brake;
+      if (reversing) { if (w.spec.drive && !(this.spec.feet.kind === 'pedals' && this.spec.feet.fixed)) { speed = 2.5 / r; torque = engine.torque * 0.4; } else torque = brake * braking; }
+      else if (braking > 0) torque = brake * braking;
       else if (c.throttle > 0 && w.spec.drive) { const legs = this.spec.feet.kind === 'pedals' ? 1 + 0.35 * Math.max(0, c.stance) : 1; speed = -engine.topSpeed / r; torque = c.throttle * legs * Math.min(engine.torque, engine.power / Math.max(spin, 1)); this.effort = c.throttle; }
       w.joint.setMotorSpeed(speed); w.joint.setMaxMotorTorque(torque);
     }
     this.kick(c, dt);
-    if (engine.thrust && c.throttle > 0) {
-      const a = this.chassis.getAngle() + c.stance * engine.thrust.aim * DEG, f = engine.thrust.force * c.throttle * clamp((engine.topSpeed - this.speed) / 2, 0, 1); this.effort = c.throttle;
-      this.chassis.applyForce({ x: Math.cos(a) * f, y: Math.sin(a) * f }, this.chassis.getWorldPoint(m(engine.thrust.at)), true);
+    if (engine.thrust) { // always running, once someone has touched it
+      const { aim, at, force } = engine.thrust, want = (c.throttle * aim[0] + c.brake * aim[1]) * DEG;
+      if (!this.parked) this.aim += clamp(want - this.aim, -4 * dt, 4 * dt);
+      const a = this.chassis.getAngle() + this.aim, f = this.ready && !this.parked ? force * clamp((engine.topSpeed - this.speed * Math.cos(this.aim)) / 2, 0, 1) : 0;
+      this.chassis.applyForce({ x: Math.cos(a) * f, y: Math.sin(a) * f }, this.chassis.getWorldPoint(m(at)), true); this.effort = f ? 1 : 0;
     }
-    if (this.empty) { this.stance = c.stance; return; }
+    if (this.empty) return;
     if (steady && !engine.pogo && !c.lean && !this.wheels.some((w) => this.onGround(w))) this.level(0, steady);
     if (engine.unicycle) this.stayUp(c);
     if (engine.pogo) this.bounce(c, dt);
@@ -139,7 +166,8 @@ export class Vehicle {
    */
   private bounce(c: Controls, dt: number) {
     const [w] = this.wheels, { engine, steady } = this.spec, { keep, push, idle, most, aim } = engine.pogo!, down = this.onGround(w), squeeze = Math.max(0, w.joint.getJointTranslation()), l = this.load();
-    this.pushed += dt; if (c.stance > this.stance + 0.5) { this.pushed = 0; this.quality = this.stance < -0.5 ? 1 : 0.6; } this.stance = c.stance;
+    this.pushed += dt; if (this.armed) { this.dip = Math.min(this.dip, c.stance); if (c.stance > this.dip + 0.5) { this.pushed = 0; this.quality = this.dip < -0.5 ? 1 : 0.6; this.armed = false; this.dip = c.stance; } }
+    else { this.dip = Math.max(this.dip, c.stance); if (c.stance < this.dip - 0.3) { this.armed = true; this.dip = c.stance; } }
     if (down && !this.wasDown) this.fall = Math.max(0, -l.vy); this.wasDown = down;
     if (squeeze > this.squeeze + 1e-4) this.drive = 0; // going down again
     // Little skips of the tip still count as standing: that is how a dying bounce gets going again.

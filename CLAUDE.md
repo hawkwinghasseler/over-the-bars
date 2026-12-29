@@ -7,7 +7,7 @@ A browser game: TypeScript, Vite, Planck physics, Rigby2D figures. Read `README.
 - **Use forces.** Don't set a velocity or a spin to get an effect. The deliberate cheats are torques that stand in for the rider's balance: `leanTorque` for pitch, `steady` for keeping tippy things level in the air, the pogo's aim, the unicycle's `assist`, and a jumping skater staying upright.
 - **Keep `src/sim` free of drawing and input**, so tests can play the game.
 - **A vehicle is solid once its rider is off it.** `solid: "all"` for things to sit inside or stand on; otherwise only head and torso collide, so limbs don't snag.
-- **Vehicles must feel different.** Two or three axes each (power, lean, stance), used differently. Don't give everything a jump. Pogo and unicycle need constant input.
+- **Vehicles must feel different.** Two or three axes each, used differently. The inputs keep their meaning everywhere: W/S and A/D shift weight, Shift/Ctrl is the power axis. An input a vehicle has no use for does nothing. Don't give everything a jump. Pogo and unicycle need constant input.
 - **Not every vehicle has to finish every course.** `TOO_MUCH` in the test lists the exceptions.
 - **Each vehicle has its own rider**, and any adult must fit any vehicle that isn't `closed`. The reach test catches seats and bars that are out of range.
 - **No straight copies from Happy Wheels, and no big vehicles.**

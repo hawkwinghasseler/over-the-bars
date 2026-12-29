@@ -4,7 +4,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e9b98a; col
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #figures { pointer-events: none; }
 [hidden] { display: none !important; }
-#menu { position: fixed; inset: 0 auto 0 0; width: min(400px, 100%); padding: 16px 28px; background: var(--paper); border-right: 5px solid var(--ink); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+#menu { position: fixed; inset: 0 auto 0 0; width: min(400px, 100%); padding: 12px 28px; background: var(--paper); border-right: 5px solid var(--ink); overflow: auto; display: flex; flex-direction: column; gap: 5px; }
 h1 { margin: 0; font-size: 36px; line-height: 1; font-weight: 900; letter-spacing: -0.02em; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend { font-weight: 800; padding: 0; margin-bottom: 4px; }
@@ -27,6 +27,10 @@ select { font: inherit; font-weight: 700; width: 100%; padding: 6px 8px; border:
 select:disabled { opacity: 1; background: none; border-color: transparent; appearance: none; }
 button { font: inherit; font-size: 20px; font-weight: 800; padding: 9px; border: 3px solid var(--ink); border-radius: 10px; background: var(--red); color: #fff; cursor: pointer; }
 #levels label:not(:has(:checked)) span { display: none; }
+#full { padding-top: 2px; padding-bottom: 2px; flex: none; }
+#full input { top: 6px; }
+#full:has(:checked) { background: none; color: inherit; }
+#full:hover { background: #ecdcb8; }
 #menu button { position: sticky; bottom: 0; margin-top: auto; flex: none; }
 button:hover { background: #bb3431; }
 :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }

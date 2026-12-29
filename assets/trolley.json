@@ -23,6 +23,12 @@
       "parent": "chassis",
       "x": 330,
       "y": -330
+    },
+    {
+      "name": "blower",
+      "parent": "chassis",
+      "x": -400,
+      "y": 170
     }
   ],
   "slots": [
@@ -45,6 +51,11 @@
       "name": "frame",
       "bone": "chassis",
       "attachment": "frame"
+    },
+    {
+      "name": "blower",
+      "bone": "blower",
+      "attachment": "blower"
     },
     {
       "name": "over_near",
@@ -82,10 +93,18 @@
         },
         "frame": {
           "frame": {
-            "x": -164,
+            "x": -82,
             "y": 71.5,
-            "width": 1126,
+            "width": 962,
             "height": 843
+          }
+        },
+        "blower": {
+          "blower": {
+            "x": -113.5,
+            "y": 0.5,
+            "width": 427,
+            "height": 217
           }
         },
         "over_near": {

@@ -122,6 +122,7 @@ export class Figures {
       if (w.spec.bone === 'wheel_f' && f.has('axle_f')) { const a = f.bone('axle_f'); a.x = b.x; a.y = b.y; }
       if (w.spec.drive && f.has('swing')) { const s = f.bone('swing'); f.turn('swing', Math.atan2(p.y * ART - s.y, p.x * ART - s.x) - Math.atan2(w.spec.at[1] - s.y, w.spec.at[0] - s.x)); }
     }
+    if (f.has('blower')) f.turn('blower', v.aim);
     for (const n of ['', '2']) if (f.has('crank' + n)) { f.turn('crank' + n, v.crank); f.turn('pedal_n' + n, -v.crank - 0.2); f.turn('pedal_f' + n, -v.crank - 0.2); }
     f.pose.updateWorld(f.sk);
   }

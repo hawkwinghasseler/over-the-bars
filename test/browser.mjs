@@ -12,11 +12,21 @@ try {
   const ticking = await page.evaluate(async () => { const t = window.play.game.time; await new Promise((r) => setTimeout(r, 300)); return window.play.game.time > t; });
   if (!ticking) problems.push('The game froze after changing vehicle'); await page.screenshot({ path: 'test/shots/menu-dirtbike.png' });
   await page.getByText('Town bike', { exact: true }).click();
-  // The keyboard works: hold Up for a moment and the bike moves off.
-  await page.getByRole('button', { name: 'Ride' }).click(); await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp');
-  const moved = await page.evaluate(() => window.play.game.focus.x); if (!(moved > 7)) problems.push(`Holding Up only got to x = ${moved}`);
+  // The keyboard works: hold Shift for a moment and the bike moves off. Ctrl brakes, and Ctrl+S must not reach the browser.
+  await page.getByRole('button', { name: 'Ride' }).click(); await page.keyboard.down('ShiftLeft'); await page.waitForTimeout(1500); await page.keyboard.up('ShiftLeft');
+  const moved = await page.evaluate(() => window.play.game.focus.x); if (!(moved > 7)) problems.push(`Holding Shift only got to x = ${moved}`);
+  await page.evaluate(() => addEventListener('keydown', (e) => { if (e.code === 'KeyS') window.kept = e.defaultPrevented; }));
+  await page.keyboard.down('ControlLeft'); await page.keyboard.down('KeyS'); await page.waitForTimeout(1500); const slowed = await page.evaluate(() => [window.play.game.vehicle.speed, window.kept, window.play.input.read()]);
+  if (Math.abs(slowed[0]) > 3 || !slowed[1] || slowed[2].brake !== 1 || slowed[2].stance !== -1) problems.push(`Braking and crouching gave ${JSON.stringify(slowed)}`);
+  await page.keyboard.up('KeyS'); await page.keyboard.up('ControlLeft');
+  // A pretend gamepad: half a trigger is half the throttle, the hints change, and it can work the menu.
+  await page.evaluate(() => { const b = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: b }; window.pad = pad; navigator.getGamepads = () => [pad]; window.tap = async (i) => { b[i] = { pressed: true, value: 1 }; await new Promise((r) => setTimeout(r, 80)); b[i] = { pressed: false, value: 0 }; await new Promise((r) => setTimeout(r, 80)); }; });
+  const pad = await page.evaluate(async () => { const { pad, tap, play } = window; pad.buttons[7] = { pressed: true, value: 0.5 }; pad.axes[0] = -1; pad.axes[1] = 0.6; await new Promise((r) => setTimeout(r, 100)); const c = play.input.read(), hint = document.getElementById('keys').textContent; pad.buttons[7] = { pressed: false, value: 0 }; pad.axes[0] = pad.axes[1] = 0;
+    await tap(9); const open = !document.getElementById('menu').hidden; document.querySelector('input[value=bicycle]').focus(); await tap(13); await tap(15); const v = play.choice.vehicle; await tap(9); return { c, hint, open, v, riding: document.getElementById('menu').hidden }; });
+  if (pad.c.throttle !== 0.5 || !pad.c.analog || pad.c.lean !== -1 || !(pad.c.stance < -0.4 && pad.c.stance > -0.7) || !pad.hint.startsWith('RT') || !pad.open || pad.v !== 'longboard' || !pad.riding) problems.push(`Gamepad: ${JSON.stringify(pad)}`);
+  await page.evaluate(() => { navigator.getGamepads = () => []; }); await page.screenshot({ path: 'test/shots/hints.png' });
   // The bathtub has no engine, so it brings its own course. The trolley only takes its own two riders.
-  await page.getByRole('button', { name: 'Ride' }).waitFor({ state: 'hidden' }); await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
   await page.getByText('Bathtub', { exact: true }).click(); if (!(await page.getByLabel(/Down the Drain/).isChecked())) problems.push('The bathtub did not pick the downhill course');
   await page.getByText('Shopping trolley', { exact: true }).click(); if (!(await page.locator('#rider').isDisabled())) problems.push('The trolley offers other riders');
   await page.getByText('Skateboard', { exact: true }).click(); await page.locator('#rider').selectOption('gran'); await page.waitForTimeout(400); await page.screenshot({ path: 'test/shots/menu-swapped.png' });
