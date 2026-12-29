@@ -139,6 +139,15 @@ describe('leaving the ground', () => {
     while (g.focus.x < 24 && g.time < 15) { g.step(pilot(g, 6)); alone ||= g.rider.aloft; }
     expect(alone).toBe(true); expect(g.rider.riding).toBe(true); expect(bar.getPosition().y).toBeCloseTo(y, 3);
   });
+  it.each(['skateboard', 'longboard'] as const)('back on the %s, the rider stands as before and can jump as well again', (vehicle) => {
+    const g = play(course(['flat', 200]), '', vehicle), { body } = g.rider, board = g.vehicle.chassis; hold(g, 2, REST);
+    const pose = () => ({ hip: board.getLocalPoint(body.torso.getPosition()).y, chest: body.torso.getAngle() - board.getAngle(), knee: body.shin_f.getAngle() - body.thigh_f.getAngle() }), before = pose(), air: number[] = [];
+    for (let n = 0; n < 3; n++) {
+      hold(g, 0.4, { stance: -1 }); let up = 0; for (let i = 0; i < seconds(3); i++) { g.step(REST); up += +g.rider.aloft; } air.push(up / 120);
+      const now = pose(); expect(g.rider.riding).toBe(true); expect(Math.abs(now.hip - before.hip)).toBeLessThan(0.03); expect(Math.abs(now.chest - before.chest)).toBeLessThan(0.1); expect(Math.abs(now.knee - before.knee)).toBeLessThan(0.15);
+    }
+    expect(Math.min(...air)).toBeGreaterThan(0.3);
+  });
   it('without a board under them, the rider does not land on one', () => {
     const g = play(flat, '', 'skateboard'); hold(g, 2, { throttle: 1 }); hold(g, 0.3, { stance: -1 });
     while (!g.rider.aloft) g.step(REST);

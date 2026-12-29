@@ -156,10 +156,12 @@ export class Rider {
     const feet = footholds(this.stance), at = [local(this.body.shin_n, this.plan.shin), local(this.body.shin_f, this.plan.shin)] as [P, P], hip = local(torso, 0), want = postureAt(this.place.posture, 0).hip;
     const low = (at[0][1] + at[1][1] - feet[0][1] - feet[1][1]) / 2;
     if (this.flying > 0.12 && torso.getLinearVelocity().y < chassis.getLinearVelocity().y && low < 30 && low > -260 && Math.abs(hip[0] - want[0]) < 270 && Math.abs(wrap(chassis.getAngle())) < 0.7) {
-      this.aloft = this.vehicle.empty = false; this.climbOn(hip, at); this.folded = 0; this.lean = this.stance01 = 0;
+      this.aloft = this.vehicle.empty = false; this.climbOn(hip, at); this.rest(); this.folded = 0; this.lean = this.stance01 = 0;
       const gap = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1]]; this.off = { hip: gap(hip, want), feet: [gap(at[0], feet[0]), gap(at[1], feet[1])] };
     }
   }
+  /** Legs stop holding a pose of their own, as at the start: on the vehicle, seat and feet place them. */
+  private rest() { for (const leg of LEGS) leg.forEach((i, k) => { this.joints[i].setMaxMotorTorque(k ? 4 : 5); this.joints[i].setMotorSpeed(0); }); }
   /** Came down somewhere the board is not. */
   get missed() { return this.riding && this.aloft && (this.flying > 3 || (this.flying > 0.3 && this.vehicle.chassis.getLocalPoint(this.body.torso.getPosition()).y * ART < 250)); }
 
