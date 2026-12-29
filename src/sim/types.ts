@@ -53,6 +53,8 @@ export interface VehicleSpec extends Place {
     /** Always pushed by a jet of air from this point: newtons, how far power and brake can swing its push (degrees), and how fast (degrees a second). It stays where it is left. */ thrust?: { force: number; at: P; aim: [number, number]; turn: number };
     /** One wheel, and nobody helps with the balancing. `pedal` is N m. */ unicycle?: { pedal: number };
     /** A sprung stick: share of the landing speed it gives back, what a perfectly timed push adds, and the slowest and fastest take-off (m/s). */ pogo?: { keep: number; push: number; idle: number; most: number } }; brake: number; leanTorque: number;
+  /** Arms held out (N m s): slows every turn, whichever way it goes. It never brings anything back upright. */
+  sway?: number;
   /** W and S move the rider and they stay there, as on things you sit in. Otherwise letting go returns to the middle. */
   holds?: boolean;
 }

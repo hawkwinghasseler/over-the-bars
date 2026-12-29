@@ -45,7 +45,7 @@ export class Vehicle {
   effort = 0;
 
   /** Everything riding along, vehicle included: where its middle is and how it moves. Set by the game. */
-  load: () => { x: number; y: number; vx: number; vy: number; mass: number } = () => { const p = this.chassis.getWorldCenter(), v = this.chassis.getLinearVelocity(); return { x: p.x, y: p.y, vx: v.x, vy: v.y, mass: this.spec.mass }; };
+  load: () => { x: number; y: number; vx: number; vy: number; mass: number; /** How fast the whole of it turns, radians a second. */ spin: number } = () => { const p = this.chassis.getWorldCenter(), v = this.chassis.getLinearVelocity(); return { x: p.x, y: p.y, vx: v.x, vy: v.y, mass: this.spec.mass, spin: this.chassis.getAngularVelocity() }; };
   /** Nobody is touching it: the rider has jumped off and means to land on it again. */
   empty = false;
   /** Past the finish: engines off. */
@@ -161,6 +161,7 @@ export class Vehicle {
     if (engine.pogo) this.bounce(c, dt);
     // The rider's shift of weight is simulated for real; this extra twist is what makes the pitch controllable in the air. Nothing else ever turns a vehicle.
     if (c.lean) this.chassis.applyTorque(-c.lean * leanTorque, true);
+    if (this.spec.sway && this.ready) this.chassis.applyTorque(-this.load().spin * this.spec.sway * (engine.pogo || this.wheels.some((w) => this.onGround(w)) ? 1 : 0.3), true); // arms out: tips slower, but never back up. A pogo stick is mostly steered in the air, the rest should still turn there
     const drive = this.wheels.find((w) => w.spec.drive); if (braking > 0) this.legs = 0;
     if (pedals && drive) { if (pedals.fixed) this.crank = drive.body.getAngle() - this.chassis.getAngle(); else this.crank -= this.legs * dt; }
   }

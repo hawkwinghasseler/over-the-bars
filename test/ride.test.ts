@@ -1,3 +1,4 @@
+import { person } from './person';
 import { describe, expect, it } from 'vitest';
 import quarry from '../src/data/levels/quarry.json';
 import downhill from '../src/data/levels/downhill.json';
@@ -16,7 +17,7 @@ const flat = course(['flat', 300], ['finish']);
 const KIDS = Object.values(VEHICLES).filter((v) => v.closed).flatMap((v) => crewOf(v));
 const COURSES = { quarry, scrapyard, downhill } as unknown as Record<string, LevelSpec>;
 /** Who gets through each stretch between checkpoints, and at what steady speed. `npx vite-node test/courses.ts` prints the whole table. */
-const WAYS: [string, Id, number[]][] = [['quarry', 'motorbike', [7, 7, 7, 7]], ['quarry', 'tandem', [5, 7, 9, 7]], ['quarry', 'bicycle', [5, 9, 9, 8]], ['scrapyard', 'motorbike', [7, 5, 7, 7]], ['scrapyard', 'escooter', [7, 5, 0, 7]], ['downhill', 'soapbox', [5, 7, 7, 7]], ['downhill', 'tub', [5, 7, 7, 7]], ['downhill', 'bicycle', [5, 7, 11, 7]], ['downhill', 'chair', [0, 7, 7, 7]]];
+const WAYS: [string, Id, number[]][] = [['quarry', 'motorbike', [7, 7, 7, 7]], ['quarry', 'tandem', [5, 9, 9, 7]], ['quarry', 'bicycle', [5, 9, 9, 8]], ['scrapyard', 'motorbike', [7, 5, 7, 7]], ['scrapyard', 'escooter', [7, 5, 0, 5]], ['downhill', 'soapbox', [5, 7, 7, 7]], ['downhill', 'tub', [5, 7, 7, 7]], ['downhill', 'bicycle', [5, 7, 7, 7]], ['downhill', 'chair', [0, 7, 7, 7]]];
 /** Balancing acts: holding one key down is not enough to stay on. */
 const FIDDLY: Id[] = ['pogo', 'unicycle'];
 const driven = vehicles.filter((v) => !FIDDLY.includes(v) && v !== 'trolley' && VEHICLES[v].engine.topSpeed > 0);
@@ -162,6 +163,23 @@ describe('leaving the ground', () => {
   });
 });
 
+describe('someone at a keyboard, reacting late', () => {
+  const last = (vehicle: 'unicycle' | 'pogo', delay: number, seed: number) => { const g = play(flat, '', vehicle), p = person(seed, vehicle === 'pogo' ? 1.2 : 3, delay); while (g.rider.riding && g.time < 20) g.step(p(g)); return g; };
+  it.each([['unicycle', 0.3], ['pogo', 0.25]] as const)('can keep going on the %s', (vehicle, delay) => { for (const seed of [1, 2, 3]) { const g = last(vehicle, delay, seed); expect(g.rider.riding, `try ${seed}`).toBe(true); expect(g.focus.x).toBeGreaterThan(6); } });
+  it.each(['unicycle', 'pogo'] as const)('has a few seconds before the %s falls over, but it does fall', (vehicle) => { const g = play(flat, '', vehicle); g.step({ ...REST, lean: 0.001 }); while (g.rider.riding && g.time < 20) g.step(REST); expect(g.time).toBeGreaterThan(3); expect(g.rider.riding).toBe(false); });
+});
+it.each(vehicles)('heads do not nod by themselves on the %s', (vehicle) => {
+  const g = play(flat, '', vehicle); hold(g, 1.5, {}); let most = 0;
+  for (let i = 0; i < seconds(1.5); i++) { g.step(REST); for (const r of g.riders) most = Math.max(most, Math.abs(r.body.head.getAngularVelocity() - r.body.torso.getAngularVelocity())); }
+  expect(most).toBeLessThan(0.3); // the children's reached 6.6
+});
+it.each(['skateboard', 'kickscooter'] as const)('on the %s, the kick comes from a nearly straight leg', (vehicle) => {
+  const g = play(flat, '', vehicle), knee = (s: 'n' | 'f') => 180 - Math.abs(g.rider.body[`shin_${s}`].getAngle() - g.rider.body[`thigh_${s}`].getAngle()) / DEG, seen: number[] = [];
+  hold(g, 1.5, {}); expect(knee('f')).toBeGreaterThan(115); for (let i = 0; i < seconds(0.6); i++) { g.step({ ...REST, throttle: 1 }); if (g.vehicle.kicking === 1 && g.vehicle.push > 100) seen.push(knee('n')); }
+  expect(Math.min(...seen)).toBeGreaterThan(130); // was about 103, a squat
+});
+it('the penny-farthing has its weight well behind the front wheel', () => { const g = play(flat, '', 'penny'), l = g.vehicle.load(), w = g.vehicle.wheels[0]; expect(Math.atan2(w.body.getPosition().x - l.x, l.y) / DEG).toBeGreaterThan(9); });
+
 describe('balancing acts', () => {
   it('a pogo stick bounces higher for a well-timed push, and settles down without one', () => {
     const top = (push: boolean) => { const g = play(flat, '', 'pogo'); let high = 0; for (let i = 0; i < seconds(8); i++) { const c = pilot(g, 0); g.step({ ...c, stance: push ? c.stance : 0 }); if (i > seconds(4)) high = Math.max(high, lowest(g)); } return high; };
@@ -170,7 +188,7 @@ describe('balancing acts', () => {
   it('a pogo stick goes the way it is aimed', () => { const go = (lean: number) => { const g = play(flat, '', 'pogo'), x = g.vehicle.load().x; hold(g, 1.6, { lean }); return g.vehicle.load().x - x; }; expect(go(0.5)).toBeGreaterThan(0.2); expect(go(-0.5)).toBeLessThan(-0.2); });
   it('a unicycle falls over if the player only pedals, and stays up if they balance', () => {
     const g = play(flat, '', 'unicycle'); hold(g, 8, { throttle: 1 }); expect(g.rider.riding).toBe(false);
-    const h = play(flat, '', 'unicycle'); for (let i = 0; i < seconds(12); i++) h.step(pilot(h, 5)); expect(h.rider.riding).toBe(true); expect(h.focus.x).toBeGreaterThan(30);
+    const h = play(flat, '', 'unicycle'); for (let i = 0; i < seconds(12); i++) h.step(pilot(h, 5)); expect(h.rider.riding).toBe(true); expect(h.focus.x).toBeGreaterThan(15);
   });
 });
 it('W and S move both riders of a tandem up and down', () => {

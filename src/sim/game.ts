@@ -50,7 +50,8 @@ export class Game {
       if (force > CRATE) for (const q of this.level.props) if (q.kind === 'crate' && (q.body === a || q.body === b) && this.moving(q.body === a ? b : a)) this.smashed.add(q);
       const at = contact.getWorldManifold(null)?.points[0];
       if (at && force > 25) this.events.push({ type: 'thud', x: at.x, y: at.y, force, rider: !!limb });
-      if (limb?.part === 'head' && force > who.headHit) this.knock = { cause: 'head' };
+      const edge = this.level.props.some((q) => q.kind === 'sign' && (q.body === a || q.body === b)) ? 0.6 : 1; // a sign's edge hurts more than the ground
+      if (limb?.part === 'head' && force > who.headHit * edge) this.knock = { cause: 'head' };
       else if (limb?.part === 'torso' && force > who.bodyHit) this.knock ??= { cause: 'body' };
     });
     this.spawn();
@@ -68,7 +69,7 @@ export class Game {
     this.riders = this.crew.map((c, i) => new Rider(this.world, c.spec, c.plan, this.vehicle, i ? this.vehicleSpec.crew![i - 1] : this.vehicleSpec));
     this.limbOf = new Map(this.riders.flatMap((r) => LIMBS.map((l) => [r.body[l], { part: l, who: r.spec, rider: r }] as const)));
     const all = [this.vehicle.chassis, ...this.vehicle.wheels.map((q) => q.body), ...this.limbOf.keys()];
-    this.vehicle.load = () => { let x = 0, y = 0, vx = 0, vy = 0, mass = 0; for (const b of all) { const k = b.getMass(), p = b.getWorldCenter(), v = b.getLinearVelocity(); mass += k; x += p.x * k; y += p.y * k; vx += v.x * k; vy += v.y * k; } return { x: x / mass, y: y / mass, vx: vx / mass, vy: vy / mass, mass }; };
+    this.vehicle.load = () => { let x = 0, y = 0, vx = 0, vy = 0, mass = 0; for (const b of all) { const k = b.getMass(), p = b.getWorldCenter(), v = b.getLinearVelocity(); mass += k; x += p.x * k; y += p.y * k; vx += v.x * k; vy += v.y * k; } x /= mass; y /= mass; vx /= mass; vy /= mass; let turn = 0, inertia = 0; for (const b of all) { const k = b.getMass(), p = b.getWorldCenter(), v = b.getLinearVelocity(), i = b.getInertia() - k * b.getLocalCenter().lengthSquared(), dx = p.x - x, dy = p.y - y; turn += k * (dx * (v.y - vy) - dy * (v.x - vx)) + i * b.getAngularVelocity(); inertia += k * (dx * dx + dy * dy) + i; } return { x, y, vx, vy, mass, spin: turn / inertia }; };
     this.cause = null; this.knock = null; this.thrown = 0; this.lying = 0;
   }
 
@@ -92,8 +93,9 @@ export class Game {
     if (this.riders.map((r) => r.overloaded(DT)).includes(true)) this.crash('grip');
     if (this.rider.missed) this.crash('missed');
     // Lying on its side or back and going nowhere is a fall, even if nothing hit hard.
-    const { chassis, wheels, empty } = this.vehicle, down = !empty && Math.cos(chassis.getAngle()) < 0.35 && chassis.getLinearVelocity().length() < 0.6 && !wheels.some((w) => this.vehicle.onGround(w));
-    this.lying = down ? this.lying + DT : 0; if (this.lying > 1) this.crash('toppled');
+    // A wheel may still be touching, and a struggling rider keeps it twitching.
+    const { chassis, empty } = this.vehicle, l = this.vehicle.load(), down = !empty && Math.cos(chassis.getAngle()) < 0.35 && Math.hypot(l.vx, l.vy) < 0.8;
+    this.lying = down ? this.lying + DT : Math.max(0, this.lying - 2 * DT); if (this.lying > 1) this.crash('toppled');
     this.knock = null;
     for (const q of this.smashed) { const p = q.body.getPosition(); this.events.push({ type: 'smash', x: p.x, y: p.y }); this.level.smash(q); }
     this.smashed.clear();

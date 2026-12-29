@@ -75,7 +75,7 @@ export class Level {
         case 'bumps': for (let i = 0; i < p[1]; i++) curve(p[2], (t) => p[3] * Math.sin(Math.PI * t) ** 2); break;
         case 'crates': later.push(() => { for (let c = 0; c < p[1]; c++) for (let r = 0; r < p[2]; r++) this.add('crate', at.x + (c + 0.5) * p[3] * 1.02, at.y + (r + 0.5) * p[3], p[3], p[3], 14); }); break;
         case 'barrels': later.push(() => { for (let c = 0; c < p[1]; c++) this.add('barrel', at.x + c * p[2] * 2.05, at.y + p[2], p[2] * 2, p[2] * 2, 25); }); break;
-        case 'sign': later.push(() => { const b = this.add('sign', at.x, at.y + p[1] + 0.35, 0.08, 0.7, 200); this.hinge(this.ground, b, at.x, at.y + p[1] + 0.8); }); break;
+        case 'sign': later.push(() => { const b = this.add('sign', at.x, at.y + p[1] + 0.35, 0.08, 0.7, 330); this.hinge(this.ground, b, at.x, at.y + p[1] + 0.8); }); break;
         case 'rotten': later.push(() => { const w = p[1] / p[2]; for (let i = 0; i < p[2]; i++) this.add('rotten', at.x + (i + 0.5) * w, at.y - 0.06, w - 0.02, 0.12, 0); }); hole(p[1]); break;
         case 'ferry': later.push(() => { this.add('ferry', at.x + p[2] / 2 + 0.1, at.y - 0.07, p[2], 0.14, 0, true); const prop = this.props[this.props.length - 1]; this.ferries.push({ prop, from: prop.home.x, to: at.x + p[1] - p[2] / 2 - 0.1, period: p[3] }); }); hole(p[1]); break;
         case 'route': later.push(() => this.route(p[3], at.x + p[1], at.y + p[2])); break;
