@@ -1,0 +1,25 @@
+motorbike.png
+size: 2048, 2048
+filter: Linear, Linear
+bars
+bounds: 1572, 570, 122, 130
+body
+bounds: 2, 570, 1000, 404
+chain
+bounds: 2, 976, 403, 91
+fork_low
+bounds: 1004, 570, 427, 336
+fork_top
+bounds: 1433, 570, 137, 303
+frame
+bounds: 1120, 2, 777, 516
+grip
+bounds: 848, 976, 105, 47
+peg
+bounds: 955, 976, 82, 30
+swingarm
+bounds: 407, 976, 439, 57
+wheel_f
+bounds: 2, 2, 569, 566
+wheel_r
+bounds: 573, 2, 545, 542

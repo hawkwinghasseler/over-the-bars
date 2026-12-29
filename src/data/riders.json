@@ -1,0 +1,4 @@
+{
+  "casual": { "name": "Weekend Dave", "art": "casual", "blurb": "T-shirt, shorts, no helmet.", "headHit": 16, "bodyHit": 130, "grip": 1 },
+  "racer": { "name": "Number 9", "art": "racer", "blurb": "Full-face helmet. Takes a harder knock and holds on tighter.", "headHit": 40, "bodyHit": 170, "grip": 1.25 }
+}

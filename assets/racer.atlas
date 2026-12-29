@@ -1,0 +1,35 @@
+racer.png
+size: 1024, 2048
+filter: Linear, Linear
+forearm_f
+bounds: 2, 1049, 350, 137
+forearm_o
+bounds: 392, 834, 360, 147
+head
+bounds: 2, 502, 281, 330
+seat_f
+bounds: 2, 834, 213, 213
+seat_o
+bounds: 725, 502, 223, 223
+shin_f
+bounds: 396, 2, 140, 441
+shin_o
+bounds: 244, 2, 150, 451
+shoe
+bounds: 354, 1049, 214, 119
+shortsleg_f
+bounds: 510, 502, 213, 305
+shortsleg_o
+bounds: 285, 502, 223, 315
+sleeve
+bounds: 217, 834, 173, 149
+thigh_f
+bounds: 717, 2, 167, 372
+thigh_o
+bounds: 538, 2, 177, 382
+torso
+bounds: 2, 2, 240, 498
+upperarm_f
+bounds: 2, 1188, 226, 105
+upperarm_o
+bounds: 570, 1049, 237, 116

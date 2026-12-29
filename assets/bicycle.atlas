@@ -1,0 +1,21 @@
+bicycle.png
+size: 1024, 2048
+filter: Linear, Linear
+bars
+bounds: 497, 539, 138, 224
+chain
+bounds: 637, 539, 347, 142
+chainring
+bounds: 2, 1034, 113, 113
+crank
+bounds: 426, 1034, 150, 32
+frame
+bounds: 2, 2, 839, 535
+grip
+bounds: 326, 1034, 98, 40
+pedal
+bounds: 578, 1034, 102, 30
+saddle
+bounds: 117, 1034, 207, 62
+wheel
+bounds: 2, 539, 493, 493
