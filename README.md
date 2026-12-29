@@ -1,5 +1,7 @@
 # Over the Bars
 
+Play it at https://hawkwinghasseler.github.io/over-the-bars/
+
 A side-on physics game in the spirit of Happy Wheels and the old Trials games. Pick a rider and something to ride, get to the finish, and come off in style when it goes wrong.
 
     npm install
@@ -25,6 +27,8 @@ The arrow keys do the same as WASD. The bottom of the screen says what each inpu
 - **Unicycle:** pedal and lean to stay under yourself. Holding one key down is a fall.
 - **Shopping trolley:** the leaf blower is weak and always on. Power and brake swing it round.
 - **Office chair, bathtub and soapbox racer:** little or no power of their own. They need a hill.
+
+**Steam Deck.** In desktop mode Steam turns the sticks into mouse and key presses, so the page never sees them. Add the browser to Steam as a non-Steam game, give it a gamepad layout, and start it from there. The menu says whether a gamepad has been found and shows its readings.
 
 Ctrl+W closes a browser tab, so ride in full screen (on by default), where Chrome and Edge let the game keep it. In a window the browser asks before closing.
 

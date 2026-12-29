@@ -61,7 +61,7 @@ menu.addEventListener('submit', (e) => { e.preventDefault(); ride(); });
 const CAUSE: Record<CrashCause, string> = { head: 'Landed on your head', body: 'Took it in the ribs', grip: 'Shaken loose', jumped: 'Jumped clear', fell: 'Gone', missed: 'Missed the board', toppled: 'Toppled over' };
 function say(title: string, text: string, seconds = Infinity) { note.querySelector('strong')!.textContent = title; note.querySelector('span')!.textContent = text; note.hidden = false; noteUntil = performance.now() + seconds * 1000; }
 
-let jump = false, hinted = '';
+let jump = false, hinted = '', padded = '';
 const input = new Input(() => playing, (p) => {
   if (p === 'bail') jump = true;
   else if (p === 'retry') { if (game.finished) start(); else game.respawn(); note.hidden = true; }
@@ -111,6 +111,7 @@ show(true);
 let last = performance.now(), owed = 0, manual = false;
 requestAnimationFrame(function loop(now) {
   input.poll();
+  if (!playing) { const s = input.status(); if (s !== padded) $('pad').textContent = padded = s; }
   if (!manual) {
     owed = Math.min(0.1, owed + (now - last) / 1000); last = now;
     const dt = Math.floor(owed / DT) * DT;

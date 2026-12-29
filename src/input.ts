@@ -34,7 +34,16 @@ export class Input {
   }
   clear() { this.held.clear(); }
 
-  private pad() { return navigator.getGamepads?.().find((p) => p?.connected && p.mapping === 'standard') ?? null; }
+  /** The pad that moved last: a Steam Deck can list its own controls and Steam's copy of them, and only one of the two is live. */
+  private pad() { return this.pads().filter((p) => p.mapping === 'standard').reduce<Gamepad | null>((a, b) => (a && (a.timestamp ?? 0) >= (b.timestamp ?? 0) ? a : b), null); }
+  private pads() { return [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => p?.connected === true); }
+
+  /** For the menu: whether the browser passes on a gamepad, with live readings that show it is analog. */
+  status() {
+    const p = this.pad(), n = (v = 0) => Math.abs(v).toFixed(2);
+    if (p) return `Gamepad found. Stick ${n(stronger(p.axes[0], p.axes[1]))}, triggers ${n(p.buttons[PAD.brake]?.value)} and ${n(p.buttons[PAD.power]?.value)}`;
+    return this.pads().length ? 'Gamepad found, but the browser does not know its layout' : 'No gamepad seen yet. Press a button on it';
+  }
 
   /** Once a frame: buttons that count when they go down. */
   poll() {
