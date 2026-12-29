@@ -1,0 +1,7 @@
+skateboard.png
+size: 1024, 256
+filter: Linear, Linear
+frame
+bounds: 2, 2, 735, 156
+wheel
+bounds: 739, 2, 91, 91

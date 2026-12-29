@@ -1,0 +1,106 @@
+{
+  "skeleton": {
+    "hash": "",
+    "x": -600,
+    "y": -900,
+    "width": 1400,
+    "height": 1800,
+    "images": "./images/",
+    "spine": "4.2.0"
+  },
+  "bones": [
+    {
+      "name": "chassis"
+    },
+    {
+      "name": "wheel_r",
+      "parent": "chassis",
+      "x": -450
+    },
+    {
+      "name": "wheel_f",
+      "parent": "chassis",
+      "x": 490
+    },
+    {
+      "name": "axle_f",
+      "parent": "chassis",
+      "x": 490
+    }
+  ],
+  "slots": [
+    {
+      "name": "wheel_r",
+      "bone": "wheel_r",
+      "attachment": "wheel"
+    },
+    {
+      "name": "wheel_f",
+      "bone": "wheel_f",
+      "attachment": "wheel"
+    },
+    {
+      "name": "frame",
+      "bone": "chassis",
+      "attachment": "frame"
+    },
+    {
+      "name": "fork",
+      "bone": "axle_f",
+      "attachment": "fork"
+    },
+    {
+      "name": "grip",
+      "bone": "chassis",
+      "attachment": "grip"
+    }
+  ],
+  "skins": [
+    {
+      "name": "default",
+      "attachments": {
+        "wheel_r": {
+          "wheel": {
+            "x": 0.5,
+            "y": -0.5,
+            "width": 261,
+            "height": 261
+          }
+        },
+        "wheel_f": {
+          "wheel": {
+            "x": 0.5,
+            "y": -0.5,
+            "width": 261,
+            "height": 261
+          }
+        },
+        "frame": {
+          "frame": {
+            "x": -81,
+            "y": 382,
+            "width": 1060,
+            "height": 888
+          }
+        },
+        "fork": {
+          "fork": {
+            "x": -30.5,
+            "y": 105.5,
+            "width": 97,
+            "height": 247
+          }
+        },
+        "grip": {
+          "grip": {
+            "x": 298.5,
+            "y": 806.5,
+            "width": 101,
+            "height": 37
+          }
+        }
+      }
+    }
+  ],
+  "animations": {}
+}

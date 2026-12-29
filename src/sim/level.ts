@@ -1,4 +1,4 @@
-import { type Body, BoxShape, ChainShape, CircleShape, RevoluteJoint, type World } from 'planck';
+import { type Body, BoxShape, ChainShape, CircleShape, PolygonShape, RevoluteJoint, type World } from 'planck';
 import { HIT } from './types';
 import { setMass } from './vehicle';
 
@@ -14,8 +14,10 @@ export type Piece =
   | ['checkpoint'] | ['finish'];
 export interface LevelSpec { name: string; blurb: string; sky: [string, string]; hills: [string, string]; ground: [string, string]; pieces: Piece[] }
 
-export interface Prop { kind: 'crate' | 'plank' | 'log' | 'pivot'; body: Body; w: number; h: number; home: { x: number; y: number; a: number } }
+export interface Prop { kind: 'crate' | 'plank' | 'ramp' | 'log' | 'pivot'; body: Body; w: number; h: number; home: { x: number; y: number; a: number } }
 export const START = 6;
+/** A seesaw's plank: thin at the ends, so small wheels can roll on. */
+export const rampOutline = (w: number, h: number) => [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, -h / 2 + 0.015], [w / 2 - 0.7, h / 2], [-w / 2 + 0.7, h / 2], [-w / 2, -h / 2 + 0.015]].map(([x, y]) => ({ x, y }));
 
 export class Level {
   readonly points: { x: number; y: number }[] = [{ x: -8, y: 5 }, { x: -8, y: 0 }];
@@ -40,7 +42,7 @@ export class Level {
         case 'pit': to(x + 0.1, y - p[2]); to(x + p[1] - 0.2, y); to(x + 0.1, y + p[2]); break;
         case 'steps': for (let i = 0; i < p[1]; i++) { to(x + 0.02, y + p[3]); to(x + p[2], y); } break;
         case 'bumps': for (let i = 0; i < p[1]; i++) curve(p[2], (t) => p[3] * Math.sin(Math.PI * t) ** 2); break;
-        case 'crates': later.push(() => { for (let c = 0; c < p[1]; c++) for (let r = 0; r < p[2]; r++) this.add('crate', at.x + (c + 0.5) * p[3] * 1.02, at.y + (r + 0.5) * p[3], p[3], p[3], 25); }); break;
+        case 'crates': later.push(() => { for (let c = 0; c < p[1]; c++) for (let r = 0; r < p[2]; r++) this.add('crate', at.x + (c + 0.5) * p[3] * 1.02, at.y + (r + 0.5) * p[3], p[3], p[3], 14); }); break;
         case 'log': later.push(() => this.add('log', at.x, at.y + p[1] * 0.4, p[1] * 2, p[1] * 2, 0)); break;
         case 'seesaw': later.push(() => this.seesaw(at.x + p[1] / 2, at.y, p[1])); to(x + p[1], y); break;
         case 'bridge': later.push(() => this.bridge(at.x, at.y, p[1], p[2])); to(x + 0.1, y - 6); to(x + p[1] - 0.2, y); to(x + 0.1, y + 6); break;
@@ -75,7 +77,7 @@ export class Level {
 
   private add(kind: Prop['kind'], x: number, y: number, w: number, h: number, density: number) {
     const body = density ? this.world.createDynamicBody({ position: { x, y } }) : this.world.createBody({ position: { x, y } });
-    body.createFixture({ shape: kind === 'log' || kind === 'pivot' ? new CircleShape(w / 2) : new BoxShape(w / 2, h / 2), density: 1, friction: 0.8, restitution: 0.05, filterCategoryBits: HIT.prop });
+    body.createFixture({ shape: kind === 'log' || kind === 'pivot' ? new CircleShape(w / 2) : kind === 'ramp' ? new PolygonShape(rampOutline(w, h)) : new BoxShape(w / 2, h / 2), density: 1, friction: 0.8, restitution: 0.05, filterCategoryBits: HIT.prop });
     if (density) setMass(body, density * w * h);
     this.props.push({ kind, body, w, h, home: { x, y, a: 0 } });
     return body;
@@ -84,7 +86,7 @@ export class Level {
     this.world.createJoint(new RevoluteJoint({ enableLimit: limit !== undefined, lowerAngle: -(limit ?? 0), upperAngle: limit ?? 0, collideConnected: false }, a, b, { x, y }));
   }
   private seesaw(x: number, y: number, len: number) {
-    const h = len * 0.11, pivot = this.add('pivot', x, y + h * 0.45, h * 0.9, h * 0.9, 0), plank = this.add('plank', x, y + h, len, 0.12, 130);
+    const h = len * 0.11, pivot = this.add('pivot', x, y + h * 0.45, h * 0.9, h * 0.9, 0), plank = this.add('ramp', x, y + h, len, 0.12, 130);
     this.hinge(pivot, plank, x, y + h);
     const tip = Math.asin(Math.min(1, (h * 2) / len)) * 0.97; // rests with the near end down, ready to climb
     plank.setTransform({ x, y: y + h }, tip); this.props[this.props.length - 1].home = { x, y: y + h, a: tip };

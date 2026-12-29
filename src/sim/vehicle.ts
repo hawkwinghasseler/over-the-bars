@@ -23,6 +23,11 @@ export class Vehicle {
   readonly wheels: Wheel[];
   /** Pedal angle in radians; pegs ignore it. */
   crank = 0;
+  /** The kicking foot: where it is in its stroke (first half on the ground, second half swinging forward) and how far it has left the deck, 0..1. */
+  stroke = 0;
+  kicking = 0;
+  /** Newtons the ground is giving the kicking foot right now. The rider's body takes it. */
+  push = 0;
   /** 0..1, for the engine note and pedalling. */
   effort = 0;
 
@@ -44,6 +49,19 @@ export class Vehicle {
   /** Forward speed along the ground, m/s. */
   get speed() { return this.chassis.getLinearVelocity().x * Math.cos(this.chassis.getAngle()) + this.chassis.getLinearVelocity().y * Math.sin(this.chassis.getAngle()); }
 
+  /** Height of the ground below the deck, in art units, with the wheels at rest. */
+  get groundLine() { return Math.max(...this.spec.wheels.map((w) => w.at[1] - w.radius)); }
+
+  private kick(c: Controls, dt: number) {
+    const kick = this.spec.engine.kick; this.push = 0; if (!kick) return;
+    const grounded = this.wheels.some((w) => this.onGround(w)), going = c.throttle > 0 && !c.hop && grounded && this.speed < this.spec.engine.topSpeed;
+    this.kicking = clamp(this.kicking + (going || (this.kicking > 0 && this.stroke < 0.5 && grounded) ? 7 : -5) * dt, 0, 1);
+    if (this.kicking === 0) { this.stroke = 0; return; }
+    this.stroke = (this.stroke + kick.rate * dt) % 1; this.effort = going ? 1 : 0;
+    // A slow kick is a hard one: there is time to lean into it.
+    if (going && this.stroke < 0.5) this.push = kick.force * (1 + 1.4 * clamp(1 - this.speed / 5, 0, 1)) * Math.sin(this.stroke * 2 * Math.PI) * this.kicking;
+  }
+
   onGround(wheel: Wheel) {
     for (let c = wheel.body.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching()) return true;
     return false;
@@ -62,6 +80,7 @@ export class Vehicle {
       else if (c.throttle > 0 && w.spec.drive) { speed = -engine.topSpeed / r; torque = c.throttle * Math.min(engine.torque, engine.power / Math.max(spin, 1)); this.effort = c.throttle; }
       w.joint.setMotorSpeed(speed); w.joint.setMaxMotorTorque(torque);
     }
+    this.kick(c, dt);
     // The rider's shift of weight is simulated for real; this extra twist is what makes the pitch controllable in the air.
     if (c.lean) this.chassis.applyTorque(-c.lean * leanTorque, true);
     const feet = this.spec.feet, drive = this.wheels.find((w) => w.spec.drive);

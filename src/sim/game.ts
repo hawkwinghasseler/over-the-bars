@@ -8,7 +8,7 @@ import { Vehicle } from './vehicle';
 
 export const DT = 1 / 120;
 /** Knock (N s) that breaks a crate. */
-const CRATE = 18;
+const CRATE = 7;
 export type CrashCause = 'head' | 'body' | 'grip' | 'jumped' | 'fell';
 export type GameEvent = { type: 'crash'; cause: CrashCause } | { type: 'thud'; x: number; y: number; force: number; rider: boolean } | { type: 'smash'; x: number; y: number } | { type: 'checkpoint' } | { type: 'finish' };
 

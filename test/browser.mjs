@@ -15,7 +15,8 @@ try {
   // The keyboard works: hold Up for a moment and the bike moves off.
   await page.getByRole('button', { name: 'Ride' }).click(); await page.keyboard.down('ArrowUp'); await page.waitForTimeout(1500); await page.keyboard.up('ArrowUp');
   const moved = await page.evaluate(() => window.play.game.focus.x); if (!(moved > 7)) problems.push(`Holding Up only got to x = ${moved}`);
-  for (const [rider, vehicle, level, speed, stops] of [['casual', 'bicycle', 'quarry', 8, [30, 87, 108, 187]], ['racer', 'motorbike', 'scrapyard', 11, [43, 85, 152]]]) {
+  for (const [rider, vehicle, level, speed, stops] of [['casual', 'bicycle', 'quarry', 8, [30, 87, 108, 187]], ['racer', 'motorbike', 'scrapyard', 11, [43, 85, 152]],
+    ['casual', 'skateboard', 'quarry', 8, [9, 11, 60]], ['racer', 'longboard', 'scrapyard', 9, [12, 17.7, 40]], ['casual', 'kickscooter', 'scrapyard', 8, [8, 17.7, 43]], ['racer', 'escooter', 'quarry', 10, [12, 60, 108]]]) {
     await page.evaluate(async ([r, v, l]) => { const { play } = window; play.choice.rider = r; play.choice.vehicle = v; play.choice.level = l; play.ride(); play.bot = (await import('/test/helpers.ts')).pilot; }, [rider, vehicle, level]);
     await page.waitForTimeout(500);
     for (const x of stops) {
@@ -25,8 +26,8 @@ try {
     }
     // A spill: full speed, then the front wheel locks up under a hard lean forward.
     await page.evaluate(() => { const { play } = window; play.ride(); });
-    await page.evaluate(() => { const { play } = window, go = (n, c) => { for (let i = 0; i < n; i++) play.frame(1 / 60, { throttle: 0, brake: 0, lean: 0, eject: false, ...c }); }; go(100, { throttle: 1 }); go(1, { eject: true }); go(6, {}); });
-    for (let i = 0; i < 3; i++) { await page.evaluate(() => { for (let i = 0; i < 22; i++) window.play.frame(1 / 60, { throttle: 0, brake: 0, lean: 0, eject: false }); }); await page.screenshot({ path: `test/shots/${vehicle}-spill${i}.png` }); }
+    await page.evaluate(() => { const { play } = window, go = (n, c) => { for (let i = 0; i < n; i++) play.frame(1 / 60, { throttle: 0, brake: 0, lean: 0, hop: false, eject: false, ...c }); }; go(100, { throttle: 1 }); go(1, { eject: true }); go(6, {}); });
+    for (let i = 0; i < 3; i++) { await page.evaluate(() => { for (let i = 0; i < 22; i++) window.play.frame(1 / 60, { throttle: 0, brake: 0, lean: 0, hop: false, eject: false }); }); await page.screenshot({ path: `test/shots/${vehicle}-spill${i}.png` }); }
   }
 } finally { await browser.close(); await server.close(); }
 if (problems.length) { console.error('PROBLEMS', problems); process.exit(1); }

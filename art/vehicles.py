@@ -78,4 +78,49 @@ def motorbike():
     put('chain',(flat(INK,BH,BW),a))
     put('peg',stroke(new(),[(-26,0),(26,0)],13,BLK))
     wheel('wheel_r',270,46,30,18,30,brake=62);wheel('wheel_f',282,34,34,20,24,brake=74)
-dict(bicycle=bicycle,motorbike=motorbike)[NAME]();paint.finish()
+def small_wheel(name,R,colour,hub):
+    def fn(im,c):dot(im,c,R,INK);dot(im,c,R-6,colour);dot(im,c,hub+5,INK);dot(im,c,hub,MET);dot(im,c,5,INK,(hub*.45,0));dot(im,c,5,INK,(-hub*.45,0))
+    sz=2*R+10;im,al=disc(sz,fn);save(name,im,al,(-sz/2,-sz/2),0)
+def deck(L,wood,tail,thick=14):
+    top=[(-L-tail,52),(-L-tail*.5,24),(-L,2),(-L*.5,-3),(0,-5),(L*.5,-3),(L,2),(L+tail*.5,24),(L+tail,52)]
+    ia=stroke(new(),spline([(x,y-thick/2) for x,y in top],False),thick+4,wood);a=ia[1]
+    return over(ia[0],(44,42,42),line([b(*q) for q in spline([(x,y+1) for x,y in top],False)],6,BW,BH)*a),a      # grip tape
+def truck(ia,x,y):ia=blob(ia,[(x-46,-12),(x+46,-12),(x+22,-40),(x-22,-40)],MET,False);return stroke(ia,[(x,-34),(x,y)],20,MET)
+def skateboard():
+    ia=truck(truck(new(),-215,-75),215,-75);d=deck(265,(70,120,214),85);put('frame',(over(ia[0],d[0],d[1]),np.maximum(ia[1],d[1])));small_wheel('wheel',45,(206,232,240),17)
+def longboard():
+    ia=truck(truck(new(),-285,-85),285,-85);ia=blob(ia,[(-180,-10),(-160,-58),(160,-58),(180,-10)],(66,62,60),False);ia=mark(ia,[(96,-30),(140,-30),(140,-40),(96,-40)],(120,220,90),False)
+    d=deck(350,(150,120,40),44,16);put('frame',(over(ia[0],d[0],d[1]),np.maximum(ia[1],d[1])));small_wheel('wheel',62,(80,170,240),26)
+def scooter(col,wr,wf,top,bars,R,power):
+    ia=stroke(new(),[wr,(wr[0]+90,-12)],16,MET)
+    ia=stroke(ia,[(wf[0]-250,-14),(wf[0]-150,20),(wf[0]-78,250)],26,col)
+    x0,x1=wr[0]+75,wf[0]-205
+    if power:
+        ia=blob(ia,[(x0,2),(x1+10,2),(x1-20,-58),(x0+14,-58)],col,False);ia=mark(ia,[(x0+40,-22),(x1-50,-22),(x1-56,-34),(x0+44,-34)],(90,220,150),False)
+    else:ia=blob(ia,[(x0,2),(x1+10,2),(x1-4,-28),(x0+10,-28)],col,False)
+    i,a=ia;i=over(i,(44,42,42),line([b(x0+8,-3),b(x1,-3)],7,BW,BH)*a);ia=(i,a)
+    ia=stroke(ia,[(wf[0]-70,250),top],16 if not power else 24,MET if not power else (70,66,64))
+    ia=stroke(ia,[(wf[0]-64,205),(wf[0]-82,300)],28,col)
+    ia=stroke(ia,[top,(top[0]-8,top[1]+22),bars],13,MET if not power else (70,66,64))
+    if power:
+        ia=blob(ia,[(top[0]-6,top[1]-60),(top[0]+34,top[1]-52),(top[0]+34,top[1]-90),(top[0]+2,top[1]-96)],(150,236,250),False)
+        ia=stroke(ia,[(wr[0]-R*1.12,R*.62),(wr[0]-R*.92,R*.9)],16,(48,48,200))
+    ia=stroke(ia,[(wr[0]+np.cos(t)*(R+18),np.sin(t)*(R+18)) for t in np.linspace(np.radians(150),np.radians(25),16)],10,(70,66,64));put('frame',ia)
+    put('fork',stroke(new(),[(0,0),(-62,212)],18,col));put('grip',stroke(new(),[(bars[0]+30,bars[1]),(bars[0]-34,bars[1])],20,BLK))
+def kickscooter():
+    # the folding aluminium kind: bare metal, low thin deck, tiny see-through wheels, skinny T-bar, foam grips
+    ALU=(214,210,204);SHADE=(168,162,156);FOAM=(60,60,214);r,f,y=-345,385,-28
+    ia=blob(new(),[(r-8,y+14),(r+92,-2),(r+92,-26),(r-8,y-14)],ALU,False)
+    ia=blob(ia,[(r+70,0),(238,0),(250,-10),(238,-26),(r+76,-26)],ALU,False);ia=mark(ia,[(r+80,-17),(236,-17),(236,-24),(r+84,-24)],SHADE,False)
+    i,a=ia;ia=(over(i,(44,42,42),line([b(r+84,-3),b(196,-3)],6,BW,BH)*a),a)
+    ia=stroke(ia,[(228,-12),(300,64),(342,150)],20,ALU)                                   # neck
+    ia=blob(ia,[(268,20),(308,8),(330,52),(296,78),(264,56)],SHADE);ia=stroke(ia,[(276,58),(238,84)],7,BLK)   # folding hinge and its lever
+    ia=stroke(ia,[(366,96),(292,700)],15,ALU);ia=stroke(ia,[(350,226),(322,452)],22,ALU)  # T-bar, sleeve
+    ia=stroke(ia,[(330,440),(300,446)],8,BLK);ia=stroke(ia,[(362,120),(346,248)],30,ALU)  # clamp, head tube
+    ia=stroke(ia,[(292,700),(286,756)],13,ALU);ia=stroke(ia,[(286,758),(262,762)],13,ALU)
+    ia=stroke(ia,[(r+np.cos(t)*66,y+np.sin(t)*66) for t in np.linspace(np.radians(158),np.radians(28),14)],9,ALU);put('frame',ia)   # brake over the back wheel
+    ia=stroke(new(),[(0,0),(-24,130)],17,ALU);ia=blob(ia,[(-46,120),(0,128),(4,154),(-44,146)],SHADE,False);put('fork',ia)
+    put('grip',stroke(new(),[(300,762),(222,766)],24,FOAM));small_wheel('wheel',52,(214,150,70),24)
+def escooter():
+    scooter((72,70,70),(-450,0),(490,0),(338,790),(300,807),130,True);wheel('wheel',130,38,0,6,34)
+dict(bicycle=bicycle,motorbike=motorbike,skateboard=skateboard,longboard=longboard,kickscooter=kickscooter,escooter=escooter)[NAME]();paint.finish()

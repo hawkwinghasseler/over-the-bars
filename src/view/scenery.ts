@@ -1,5 +1,5 @@
 import type { Game } from '../sim/game';
-import type { Prop } from '../sim/level';
+import { type Prop, rampOutline } from '../sim/level';
 
 const INK = '#121212';
 export interface Camera { x: number; y: number; zoom: number }
@@ -64,7 +64,9 @@ export class Scenery {
   private prop({ kind, body, w, h }: Prop, _top: string) {
     const { c } = this, p = body.getPosition();
     c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle()); c.lineWidth = 0.035; c.strokeStyle = INK;
-    if (kind === 'crate' || kind === 'plank') {
+    if (kind === 'ramp') {
+      c.fillStyle = '#a8713c'; c.beginPath(); for (const q of rampOutline(w, h)) c.lineTo(q.x, q.y); c.closePath(); c.fill(); c.stroke();
+    } else if (kind === 'crate' || kind === 'plank') {
       c.fillStyle = kind === 'crate' ? '#c98d4e' : '#a8713c'; c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.fill();
       if (kind === 'crate') { c.lineWidth = 0.02; c.beginPath(); const i = w * 0.36; c.rect(-i, -i, i * 2, i * 2); c.moveTo(-i, -i); c.lineTo(i, i); c.stroke(); c.lineWidth = 0.035; }
       c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.stroke();

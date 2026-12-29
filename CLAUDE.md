@@ -2,6 +2,7 @@
 
 A browser game: TypeScript, Vite, Planck physics, Rigby2D figures. Read `README.md` for the layout, controls and how to add content.
 
+- **No gore.** Spills are slapstick: nothing bleeds, breaks or comes off the rider.
 - **Tune in `src/data`, not in code.**
 - **Use forces.** Don't set a velocity or a spin to get an effect. The one deliberate cheat is `leanTorque`, which makes pitch controllable in the air.
 - **Keep `src/sim` free of drawing and input**, so tests can play the game.

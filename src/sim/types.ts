@@ -6,13 +6,20 @@ export interface WheelSpec { bone: string; at: P; radius: number; mass: number; 
 export interface Posture { hip: P; lean: number }
 export interface VehicleSpec {
   name: string; art: string; blurb: string; mass: number; hull: P[][]; wheels: WheelSpec[];
-  engine: { torque: number; power: number; topSpeed: number; drag: number }; brake: number; leanTorque: number;
-  grip: P; feet: { kind: 'pedals'; radius: number; gear: number } | { kind: 'pegs'; at: [P, P] };
+  engine: { torque: number; power: number; topSpeed: number; drag: number; /** Pushed along with a foot: newtons during the push, pushes a second. */ kick?: { force: number; rate: number } }; brake: number; leanTorque: number;
+  /** Where the hands hold; null when there is nothing to hold. */
+  grip: P | null;
+  /** Near foot, then far foot. On a deck the near foot does the kicking. */
+  feet: { kind: 'pedals'; radius: number; gear: number } | { kind: 'pegs'; at: [P, P] } | { kind: 'deck'; at: [P, P] };
+  /** How far the hips drop and rise (art units) to spring off the ground. */
+  hop?: { crouch: number; extend: number };
+  /** Most torque (N m) used to keep the body upright. Lower for a short deck, or it tips. */
+  balance?: number;
   posture: { neutral: Posture; back: Posture; forward: Posture };
   /** Pull (N) at which the hands or the seat let go. */
   hold: { hands: number; seat: number };
 }
-export interface Controls { throttle: number; brake: number; /** -1 back, 1 forward. */ lean: number; eject: boolean }
-export const REST: Controls = { throttle: 0, brake: 0, lean: 0, eject: false };
+export interface Controls { throttle: number; brake: number; /** -1 back, 1 forward. */ lean: number; /** Hold to crouch, let go to spring. */ hop: boolean; eject: boolean }
+export const REST: Controls = { throttle: 0, brake: 0, lean: 0, hop: false, eject: false };
 /** Collision groups. */
 export const HIT = { ground: 1, vehicle: 2, rider: 4, prop: 8 } as const;

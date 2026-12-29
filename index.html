@@ -9,12 +9,12 @@
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
 <canvas id="figures" role="img" aria-label="The rider and the course"></canvas>
-<div id="hud" hidden><p id="clock"></p><p id="crashes"></p><p id="keys">Up go · Down brake · Left / Right lean · Space jump off · R retry · Esc menu</p></div>
+<div id="hud" hidden><p id="clock"></p><p id="crashes"></p><p id="keys">Up go · Down brake · Left / Right lean<span id="hop"> · hold and release Space to hop</span> · E jump off · R retry · Esc menu</p></div>
 <div id="note" role="status" hidden><strong></strong><span></span></div>
 <form id="menu">
   <h1>Over the Bars</h1>
   <fieldset><legend>Rider</legend><div id="riders"></div></fieldset>
-  <fieldset><legend>Ride</legend><div id="vehicles"></div></fieldset>
+  <fieldset><legend>Ride</legend><div id="vehicles"></div><p id="about"></p></fieldset>
   <fieldset><legend>Course</legend><div id="levels"></div></fieldset>
   <button type="submit">Ride</button>
 </form>

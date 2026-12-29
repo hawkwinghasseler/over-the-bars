@@ -11,3 +11,5 @@ rider(){ "$PY" -s art/rider.py art/src/rider-reference.png "art/build/$1" "$1"; 
 vehicle(){ "$PY" -s art/vehicles.py "art/build/$1" "$1"; one "$1" "$1"; }
 rider casual & a=$!; rider racer & b=$!; vehicle bicycle & c=$!; vehicle motorbike & d=$!
 for p in $a $b $c $d; do wait $p; done
+vehicle skateboard & a=$!; vehicle longboard & b=$!; vehicle kickscooter & c=$!; vehicle escooter & d=$!
+for p in $a $b $c $d; do wait $p; done

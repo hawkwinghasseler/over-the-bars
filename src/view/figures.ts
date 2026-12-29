@@ -1,6 +1,7 @@
 import { AnimationState, atlasLookup, type Lookup, parseAtlas, Pose, readSkeletonJson, type Skeleton, type Track, WebGLRenderer } from '../../vendor/rigby2d/index.js';
 import type { RigData } from '../sim/bodyplan';
 import type { Game } from '../sim/game';
+import { footTilt } from '../sim/rider';
 import { ART, clamp, DEG, mix } from '../sim/units';
 
 const rigs = import.meta.glob<RigData>('../../assets/*.json', { eager: true, import: 'default' });
@@ -19,6 +20,7 @@ class Figure {
     this.index = new Map(sk.bones.map((b, i) => [b.name, i]));
     this.far = sk.slots.map((s) => s.name.startsWith('far_'));
   }
+  has(name: string) { return this.index.has(name); }
   bone(name: string) { return this.pose.local[this.index.get(name)!]; }
   turn(name: string, radians: number) { this.bone(name).rotation = radians / DEG; }
   draw(r: WebGLRenderer, far: boolean) { r.drawSkeleton(this.sk, this.pose, this.textures, { skip: (i) => this.far[i] !== far }); }
@@ -77,12 +79,10 @@ export class Figures {
     for (const w of v.wheels) {
       const p = v.chassis.getLocalPoint(w.body.getPosition()), b = f.bone(w.spec.bone);
       b.x = p.x * ART; b.y = p.y * ART; f.turn(w.spec.bone, w.body.getAngle() - v.chassis.getAngle());
-      if (v.spec.feet.kind === 'pegs') {
-        if (w.spec.drive) { const s = f.bone('swing'); f.turn('swing', Math.atan2(p.y * ART - s.y, p.x * ART - s.x) - Math.atan2(w.spec.at[1] - s.y, w.spec.at[0] - s.x)); }
-        else { const a = f.bone('axle_f'); a.x = b.x; a.y = b.y; }
-      }
+      if (w.spec.bone === 'wheel_f' && f.has('axle_f')) { const a = f.bone('axle_f'); a.x = b.x; a.y = b.y; }
+      if (w.spec.drive && f.has('swing')) { const s = f.bone('swing'); f.turn('swing', Math.atan2(p.y * ART - s.y, p.x * ART - s.x) - Math.atan2(w.spec.at[1] - s.y, w.spec.at[0] - s.x)); }
     }
-    if (v.spec.feet.kind === 'pedals') { f.turn('crank', v.crank); f.turn('pedal_n', -v.crank - 0.2); f.turn('pedal_f', -v.crank - 0.2); }
+    if (f.has('crank')) { f.turn('crank', v.crank); f.turn('pedal_n', -v.crank - 0.2); f.turn('pedal_f', -v.crank - 0.2); }
     f.pose.updateWorld(f.sk);
   }
 
@@ -93,12 +93,13 @@ export class Figures {
     f.state.update(f.sk, dt); f.state.apply(f.sk, f.pose);
     const hip = f.bone('hip'); hip.x = o.x * ART; hip.y = o.y * ART;
     f.turn('torso', torso); f.turn('pelvis', (torso - Math.PI / 2) * 0.5); f.turn('head', a('head') - torso);
+    const tilt = footTilt(g.vehicle);
     (['n', 'f'] as const).forEach((s, i) => {
       f.turn(`thigh_${s}`, a(`thigh_${s}`)); f.turn(`shin_${s}`, a(`shin_${s}`) - a(`thigh_${s}`));
       f.turn(`uarm_${s}`, a(`uarm_${s}`) - torso); f.turn(`farm_${s}`, a(`farm_${s}`) - a(`uarm_${s}`));
-      // On the pedals the foot stays level with the vehicle; off them it goes back to how it was drawn.
+      // While riding, the foot follows the pedal or deck; off them it goes back to how it was drawn.
       const rest = g.rider.plan.footRest;
-      this.foot[i] = riding ? g.vehicle.chassis.getAngle() - 12 * DEG - a(`shin_${s}`) : mix(this.foot[i], rest, Math.min(1, dt * 4));
+      this.foot[i] = riding ? g.vehicle.chassis.getAngle() + tilt[i] - a(`shin_${s}`) : mix(this.foot[i], rest, Math.min(1, dt * 4));
       f.turn(`foot_${s}`, this.foot[i]);
     });
     f.pose.updateWorld(f.sk);

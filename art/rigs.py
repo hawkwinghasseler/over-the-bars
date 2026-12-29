@@ -1,4 +1,4 @@
-# rigs.py PARTS OUT.json rider|bicycle|motorbike : bones, draw order, shirt mesh and breathing for one figure. y is up, 800 units = 1 metre.
+# rigs.py PARTS OUT.json rider|VEHICLE : bones, draw order, shirt mesh and breathing for one figure. y is up, 800 units = 1 metre.
 # Slots named far_* are drawn behind the vehicle (rider) or behind the rider (vehicle); the game draws the layers in that order.
 import sys,json,math,os,shutil,numpy as np
 P,OUT,KIND=sys.argv[1:4];D=json.load(open(P+'/parts.json'));M=D['parts']
@@ -56,6 +56,14 @@ elif KIND=='bicycle':
     slot('wheel_r','wheel_r','wheel',(-335,52));slot('wheel_f','wheel_f','wheel',(475,52));slot('chain','chassis','chain')
     for n in('saddle','frame','bars','grip'):slot(n,'chassis',n)
     slot('chainring','crank','chainring');slot('pedal','pedal_n','pedal',(118,0));slot('crank','crank','crank')
+elif KIND in('skateboard','longboard'):
+    x,y=dict(skateboard=(215,-75),longboard=(285,-85))[KIND]
+    bone('chassis');bone('wheel_r','chassis',(-x,y));bone('wheel_f','chassis',(x,y))
+    slot('frame','chassis','frame');slot('wheel_r','wheel_r','wheel',(-x,y));slot('wheel_f','wheel_f','wheel',(x,y))
+elif KIND in('kickscooter','escooter'):
+    r,f,y=dict(kickscooter=(-345,385,-28),escooter=(-450,490,0))[KIND]
+    bone('chassis');bone('wheel_r','chassis',(r,y));bone('wheel_f','chassis',(f,y));bone('axle_f','chassis',(f,y))
+    slot('wheel_r','wheel_r','wheel',(r,y));slot('wheel_f','wheel_f','wheel',(f,y));slot('frame','chassis','frame');slot('fork','axle_f','fork',(f,y));slot('grip','chassis','grip')
 else:
     bone('chassis');bone('wheel_r','chassis',(-470,-30));bone('wheel_f','chassis',(560,-18));bone('axle_f','chassis',(560,-18));bone('swing','chassis',(-80,-20))
     slot('far_peg','chassis','peg',(30,4),FAR)

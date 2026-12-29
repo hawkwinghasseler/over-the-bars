@@ -1,0 +1,7 @@
+longboard.png
+size: 1024, 256
+filter: Linear, Linear
+frame
+bounds: 2, 2, 825, 166
+wheel
+bounds: 829, 2, 125, 125

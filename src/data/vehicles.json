@@ -22,5 +22,53 @@
     "grip": [255, 617], "feet": { "kind": "pegs", "at": [[0, 8], [30, 12]] },
     "posture": { "neutral": { "hip": [-190, 560], "lean": 24 }, "back": { "hip": [-262, 590], "lean": 36 }, "forward": { "hip": [-60, 660], "lean": 20 } },
     "hold": { "hands": 2700, "seat": 10500 }
+  },
+  "skateboard": {
+    "name": "Skateboard", "art": "skateboard", "blurb": "Nothing to hold on to. Kick to go, hop over anything taller than a wheel.",
+    "mass": 9, "hull": [[[-300, 6], [-300, -14], [300, -14], [300, 6]]],
+    "wheels": [
+      { "bone": "wheel_r", "at": [-215, -75], "radius": 45, "mass": 1.5, "grip": 1.1, "spring": 60000, "damping": 900, "travel": 0.02, "drive": false },
+      { "bone": "wheel_f", "at": [215, -75], "radius": 45, "mass": 1.5, "grip": 1.1, "spring": 60000, "damping": 900, "travel": 0.02, "drive": false }
+    ],
+    "engine": { "torque": 0, "power": 0, "topSpeed": 9, "drag": 0.05, "kick": { "force": 430, "rate": 1.5 } }, "brake": 9, "leanTorque": 120,
+    "grip": null, "feet": { "kind": "deck", "at": [[-130, 0], [120, 0]] }, "hop": { "crouch": 200, "extend": 85 }, "balance": 220,
+    "posture": { "neutral": { "hip": [-70, 630], "lean": 12 }, "back": { "hip": [-150, 590], "lean": 6 }, "forward": { "hip": [30, 590], "lean": 30 } },
+    "hold": { "hands": 0, "seat": 7800 }
+  },
+  "longboard": {
+    "name": "Electric longboard", "art": "longboard", "blurb": "A skateboard with a motor and bigger wheels. Quick, quiet, still nothing to hold.",
+    "mass": 14, "hull": [[[-385, 4], [-385, -20], [385, -20], [385, 4]], [[-170, -14], [-150, -52], [150, -52], [170, -14]]],
+    "wheels": [
+      { "bone": "wheel_r", "at": [-285, -85], "radius": 62, "mass": 2, "grip": 1.2, "spring": 50000, "damping": 900, "travel": 0.025, "drive": true },
+      { "bone": "wheel_f", "at": [285, -85], "radius": 62, "mass": 2, "grip": 1.2, "spring": 50000, "damping": 900, "travel": 0.025, "drive": false }
+    ],
+    "engine": { "torque": 24, "power": 2600, "topSpeed": 13, "drag": 0.15 }, "brake": 14, "leanTorque": 140,
+    "grip": null, "feet": { "kind": "deck", "at": [[-150, 0], [130, 0]] }, "hop": { "crouch": 200, "extend": 80 }, "balance": 240,
+    "posture": { "neutral": { "hip": [-70, 625], "lean": 14 }, "back": { "hip": [-170, 580], "lean": 6 }, "forward": { "hip": [50, 590], "lean": 34 } },
+    "hold": { "hands": 0, "seat": 8000 }
+  },
+  "kickscooter": {
+    "name": "Kick scooter", "art": "kickscooter", "blurb": "Folding aluminium, tiny wheels, and a well-known grudge against ankles.",
+    "mass": 10, "hull": [[[-300, 4], [-300, -26], [230, -26], [230, 4]], [[340, 230], [278, 750], [306, 755], [366, 240]]],
+    "wheels": [
+      { "bone": "wheel_r", "at": [-345, -28], "radius": 52, "mass": 1.6, "grip": 1.1, "spring": 45000, "damping": 900, "travel": 0.02, "drive": false },
+      { "bone": "wheel_f", "at": [385, -28], "radius": 52, "mass": 1.6, "grip": 1.1, "spring": 45000, "damping": 900, "travel": 0.02, "drive": false }
+    ],
+    "engine": { "torque": 0, "power": 0, "topSpeed": 9.5, "drag": 0.1, "kick": { "force": 430, "rate": 1.4 } }, "brake": 18, "leanTorque": 120,
+    "grip": [262, 770], "feet": { "kind": "deck", "at": [[-140, 0], [90, 0]] }, "hop": { "crouch": 190, "extend": 85 }, "balance": 300,
+    "posture": { "neutral": { "hip": [-110, 625], "lean": 10 }, "back": { "hip": [-205, 590], "lean": 12 }, "forward": { "hip": [10, 600], "lean": 18 } },
+    "hold": { "hands": 2000, "seat": 7800 }
+  },
+  "escooter": {
+    "name": "Electric scooter", "art": "escooter", "blurb": "The pavement menace. Strong motor, heavy deck, big enough wheels for bad decisions.",
+    "mass": 24, "hull": [[[-330, 4], [-330, -56], [260, -56], [290, 4]], [[395, 260], [330, 800], [365, 805], [440, 270]]],
+    "wheels": [
+      { "bone": "wheel_r", "at": [-450, 0], "radius": 130, "mass": 4, "grip": 1.2, "spring": 30000, "damping": 900, "travel": 0.05, "drive": true },
+      { "bone": "wheel_f", "at": [490, 0], "radius": 130, "mass": 3, "grip": 1.2, "spring": 26000, "damping": 900, "travel": 0.05, "drive": false }
+    ],
+    "engine": { "torque": 58, "power": 3000, "topSpeed": 13, "drag": 0.4 }, "brake": 45, "leanTorque": 150,
+    "grip": [300, 805], "feet": { "kind": "deck", "at": [[-160, 0], [90, 0]] }, "hop": { "crouch": 180, "extend": 80 }, "balance": 320,
+    "posture": { "neutral": { "hip": [-90, 625], "lean": 11 }, "back": { "hip": [-180, 590], "lean": 14 }, "forward": { "hip": [30, 600], "lean": 20 } },
+    "hold": { "hands": 2200, "seat": 8000 }
   }
 }

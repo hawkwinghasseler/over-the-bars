@@ -35,7 +35,9 @@ function options(box: string, name: keyof typeof choice, all: Record<string, { n
   }
 }
 options('riders', 'rider', riders); options('vehicles', 'vehicle', vehicles); options('levels', 'level', levels);
-function show(open: boolean) { playing = !open; menu.hidden = !open; $('hud').hidden = open; note.hidden = true; if (open) menu.querySelector('button')!.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); start(); }
+const about = () => { $('about').textContent = vehicles[choice.vehicle].blurb; };
+$('vehicles').addEventListener('change', about); about();
+function show(open: boolean) { playing = !open; menu.hidden = !open; $('hud').hidden = open; note.hidden = true; $('hop').hidden = !vehicles[choice.vehicle].hop; if (open) menu.querySelector('button')!.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); start(); }
 menu.addEventListener('submit', (e) => { e.preventDefault(); show(false); });
 
 const CAUSE: Record<CrashCause, string> = { head: 'Landed on your head', body: 'Took it in the ribs', grip: 'Shaken loose', jumped: 'Jumped clear', fell: 'Gone' };
@@ -49,7 +51,7 @@ addEventListener('keydown', (e) => {
   if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
   if (e.repeat) return;
   keys.add(e.code);
-  if (e.code === 'Space') jump = true;
+  if (e.code === 'KeyE') jump = true;
   if (e.code === 'KeyR' || e.code === 'Enter') { if (game.finished) start(); else game.respawn(); note.hidden = true; }
   if (e.code === 'Escape') { keys.clear(); show(true); }
 });
@@ -57,13 +59,13 @@ addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 const controls = (): Controls => ({
   throttle: held('ArrowUp', 'KeyW') ? 1 : 0, brake: held('ArrowDown', 'KeyS') ? 1 : 0,
-  lean: (held('ArrowRight', 'KeyD') ? 1 : 0) - (held('ArrowLeft', 'KeyA') ? 1 : 0), eject: jump,
+  lean: (held('ArrowRight', 'KeyD') ? 1 : 0) - (held('ArrowLeft', 'KeyA') ? 1 : 0), hop: held('Space'), eject: jump,
 });
 
 function frame(dt: number, input: Controls) {
   // The menu shows the chosen rider parked at the start.
   const steps = Math.round(dt / DT);
-  for (let i = 0; i < steps; i++) { game.step(playing ? { ...input, eject: input.eject && i === 0 } : { throttle: 0, brake: 0, lean: 0, eject: false }); }
+  for (let i = 0; i < steps; i++) { game.step(playing ? { ...input, eject: input.eject && i === 0 } : { throttle: 0, brake: 0, lean: 0, hop: false, eject: false }); }
   for (const e of game.drain()) {
     if (e.type === 'thud') scenery.puff(e.x, e.y, e.force);
     else if (e.type === 'smash') scenery.smash(e.x, e.y, game.vehicle.speed);
