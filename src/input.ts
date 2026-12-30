@@ -6,6 +6,20 @@ const KEYS = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], back: ['Key
 const OURS = new Set([...Object.values(KEYS).flat(), 'KeyE', 'KeyR', 'Enter', 'Escape']);
 /** Buttons of a standard gamepad. */
 const PAD = { a: 0, b: 1, y: 3, brake: 6, power: 7, menu: 9, up: 12, down: 13, left: 14, right: 15 } as const;
+type Reading = { axes: readonly number[]; buttons: readonly { pressed: boolean; value: number }[]; timestamp?: number };
+/** A pad as the standard layout. Browsers on Linux may pass on an Xbox-style one (which is what Steam pretends to be) just as the system numbers it: triggers and arrows are axes there. */
+export function standard(p: Reading & { mapping: string }): Reading | null {
+  if (p.mapping === 'standard') return p;
+  if (p.axes.length < 8 || p.buttons.length < 10) return null;
+  const [lx, ly, lt, rx, ry, rt, dx, dy] = p.axes, on = (v: number) => ({ pressed: v > 0.3, value: v }), b = p.buttons, pull = (v: number) => on(v === 0 ? 0 : (v + 1) / 2); // a trigger rests at -1, but reads 0 until it is first touched
+  return { timestamp: p.timestamp, axes: [lx, ly, rx, ry], buttons: [b[0], b[1], b[2], b[3], b[4], b[5], pull(lt), pull(rt), b[6], b[7], b[9], b[10] ?? on(0), on(Math.max(0, -dy)), on(Math.max(0, dy)), on(Math.max(0, -dx)), on(Math.max(0, dx))] };
+}
+/** The command that lets a browser from the Linux app store see gamepads, or null where that is not the trouble. */
+export function permit(agent: string, brave = false) {
+  if (!/Linux/.test(agent) || /Android/.test(agent)) return null;
+  const app = brave ? 'com.brave.Browser' : /Edg\//.test(agent) ? 'com.microsoft.Edge' : /Firefox\//.test(agent) ? 'org.mozilla.firefox' : 'com.google.Chrome';
+  return `flatpak --user override --filesystem=/run/udev:ro ${app}`;
+}
 export type Press = 'bail' | 'retry' | 'menu' | 'select' | 'up' | 'down' | 'left' | 'right';
 
 /** A stick's reading with the slack in the middle taken out. */
@@ -36,8 +50,10 @@ export class Input {
   clear() { this.held.clear(); }
 
   /** The pad that moved last: a Steam Deck can list its own controls and Steam's copy of them, and only one of the two is live. */
-  private pad() { return this.pads().filter((p) => p.mapping === 'standard').reduce<Gamepad | null>((a, b) => (a && (a.timestamp ?? 0) >= (b.timestamp ?? 0) ? a : b), null); }
+  private pad() { return this.pads().map(standard).filter((p) => p !== null).reduce<Reading | null>((a, b) => (a && (a.timestamp ?? 0) >= (b.timestamp ?? 0) ? a : b), null); }
   private pads() { return [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => p?.connected === true); }
+
+  get found() { return this.pads().length > 0; }
 
   /** For the menu: whether the browser passes on a gamepad, with live readings that show it is analog. */
   status() {
