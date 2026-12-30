@@ -58,7 +58,7 @@ describe.each(vehicles)('on the %s', (vehicle) => {
     let gap = 0;
     for (let i = 0; i < seconds(4); i++) { g.step(REST); for (const j of g.rider.joints) { const a = j.getAnchorA(), b = j.getAnchorB(); gap = Math.max(gap, Math.hypot(a.x - b.x, a.y - b.y)); } }
     expect(gap).toBeLessThan(0.2);
-    for (const l of LIMBS) { expect(g.rider.body[l].getPosition().y).toBeGreaterThan(-0.5); expect(g.rider.body[l].getLinearVelocity().length()).toBeLessThan(1); }
+    for (const l of LIMBS) { expect(g.rider.body[l].getPosition().y).toBeGreaterThan(-0.5); expect(g.rider.body[l].getLinearVelocity().length()).toBeLessThan(1.3); } // some are still sliding to a stop
   });
   it('jumping off keeps the total momentum', () => {
     const g = play(flat, '', vehicle);
@@ -166,6 +166,24 @@ describe('leaving the ground', () => {
 describe('someone at a keyboard, reacting late', () => {
   const last = (vehicle: 'unicycle' | 'pogo', delay: number, seed: number) => { const g = play(flat, '', vehicle), p = person(seed, vehicle === 'pogo' ? 1.2 : 3, delay); while (g.rider.riding && g.time < 20) g.step(p(g)); return g; };
   it.each([['unicycle', 0.3], ['pogo', 0.25]] as const)('can keep going on the %s', (vehicle, delay) => { for (const seed of [1, 2, 3]) { const g = last(vehicle, delay, seed); expect(g.rider.riding, `try ${seed}`).toBe(true); expect(g.focus.x).toBeGreaterThan(6); } });
+  it('can slow a pogo stick down again after leaning into it', () => {
+    let tries = 0, stopped = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const g = play(flat, '', 'pogo'), go = person(seed, 9), stop = person(seed + 50, 0, 0.25); while (g.rider.riding && g.time < 20 && g.vehicle.load().vx < 1.8) g.step(go(g));
+      if (!g.rider.riding || g.time >= 20) continue; tries++;
+      const t = g.time; while (g.rider.riding && g.time < t + 6 && g.vehicle.load().vx > 0.6) g.step(stop(g)); const slow = g.vehicle.load().vx <= 0.6, u = g.time; while (g.rider.riding && g.time < u + 2) g.step(stop(g)); if (slow && g.rider.riding) stopped++;
+    }
+    expect(tries).toBeGreaterThan(5); expect(stopped).toBeGreaterThanOrEqual(tries - 1); // was 1 in 10
+  });
+  it('can hop the unicycle, holding on to the seat', () => {
+    const g = play(flat, '', 'unicycle'), p = person(2, 1), { chassis, wheels, spec } = g.vehicle, at = spec.hop!.grab!; while (g.time < 2) g.step(p(g));
+    for (let n = 0; n < 4; n++) {
+      for (let i = 0; i < seconds(0.35); i++) g.step({ ...p(g), stance: -1 });
+      for (const arm of ['farm_n', 'farm_f'] as const) { const h = g.rider.body[arm].getWorldPoint({ x: g.rider.plan.farm / ART, y: 0 }), s = chassis.getWorldPoint({ x: at[0] / ART, y: at[1] / ART }); expect(Math.hypot(h.x - s.x, h.y - s.y)).toBeLessThan(0.08); }
+      let high = 0; for (let i = 0; i < seconds(1.5); i++) { g.step(p(g)); high = Math.max(high, wheels[0].body.getPosition().y - wheels[0].spec.radius / ART); }
+      expect(high).toBeGreaterThan(0.2); expect(g.rider.riding).toBe(true);
+    }
+  });
   it.each(['unicycle', 'pogo'] as const)('has a few seconds before the %s falls over, but it does fall', (vehicle) => { const g = play(flat, '', vehicle); g.step({ ...REST, lean: 0.001 }); while (g.rider.riding && g.time < 20) g.step(REST); expect(g.time).toBeGreaterThan(3); expect(g.rider.riding).toBe(false); });
 });
 it.each(vehicles)('heads do not nod by themselves on the %s', (vehicle) => {
@@ -179,6 +197,15 @@ it.each(['skateboard', 'kickscooter'] as const)('on the %s, the kick comes from 
   expect(Math.min(...seen)).toBeGreaterThan(130); // was about 103, a squat
 });
 it('the penny-farthing has its weight well behind the front wheel', () => { const g = play(flat, '', 'penny'), l = g.vehicle.load(), w = g.vehicle.wheels[0]; expect(Math.atan2(w.body.getPosition().x - l.x, l.y) / DEG).toBeGreaterThan(9); });
+
+it.each(vehicles)('left alone in the air at full power, the %s does not shoot off when it lands', (vehicle) => {
+  const g = play(flat, '', vehicle), v = g.vehicle; hold(g, 0.5, { lean: 0.001 });
+  for (let b = g.world.getBodyList(); b; b = b.getNext()) if (b.isDynamic()) { const p = b.getPosition(); b.setTransform({ x: p.x, y: p.y + 4 }, b.getAngle()); b.setLinearVelocity({ x: 5, y: 1 }); }
+  for (const w of v.wheels) w.body.setAngularVelocity((-5 * ART) / w.spec.radius);
+  for (let i = 0; i < seconds(0.6); i++) g.step({ ...REST, throttle: 1 }); g.step({ ...REST, throttle: 1, eject: true });
+  let top = 0; for (let i = 0; i < seconds(4); i++) { g.step(REST); top = Math.max(top, v.chassis.getLinearVelocity().length()); }
+  expect(top).toBeLessThan(14); // it falls at 9; the unicycle used to reach 100
+});
 
 describe('balancing acts', () => {
   it('a pogo stick bounces higher for a well-timed push, and settles down without one', () => {

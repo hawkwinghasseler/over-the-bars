@@ -11,6 +11,8 @@ const MASS: Record<string, number> = { torso: 38, neck: 1.2, head: 4.3, thigh: 8
 const ARMS = [[3, 4], [7, 8]] as const;
 /** Extra moment of inertia of an adult's neck, kg m2. */
 const NECK_TURN = 0.02;
+/** The most speed jumping off gives the vehicle in any direction, m/s. */
+const RECOIL = 2.5;
 /** Hip and knee of each leg. */
 const LEGS = [[1, 2], [5, 6]] as const;
 /** Neck and head in `joints`. */
@@ -222,11 +224,12 @@ export class Rider {
     this.scuff(true); for (const j of this.joints) j.setMotorSpeed(0);
     for (const j of this.aloft ? this.hands : [this.seat, ...this.hands, ...this.feet]) this.world.destroyJoint(j);
     this.aloft = false; this.meetVehicle();
-    if (push) { // jumping clear: the rider goes up, the vehicle is pushed down just as hard
+    if (push) { // jumping clear: the rider goes up, the vehicle is pushed down
       const a = this.vehicle.chassis.getAngle(), { grip, feet } = this.place, inside = this.vehicle.spec.solid === 'all', up = push * (inside && grip ? 2.3 : grip || feet.kind !== 'deck' ? 1.8 : 1), back = (this.vehicle.spec.bail ?? (grip || feet.kind !== 'deck' ? 23 : 0)) * DEG; // up and back, to clear the saddle or the side
       const j = { x: -Math.sin(a + back) * up, y: Math.cos(a + back) * up };
+      const { chassis, spec } = this.vehicle, most = (RECOIL * spec.mass) / (1 + (spec.crew?.length ?? 0)); j.x = clamp(j.x, -most, most); // nobody can push hard sideways off something that light: it would be shot away
       this.body.torso.applyLinearImpulse(j, this.body.torso.getWorldCenter(), true);
-      this.vehicle.chassis.applyLinearImpulse({ x: -j.x, y: -j.y }, this.vehicle.chassis.getWorldCenter(), true);
+      chassis.applyLinearImpulse({ x: -j.x, y: Math.max(-most, -j.y) }, chassis.getWorldCenter(), true); // the ground takes the rest of the push down
     }
   }
 
@@ -247,6 +250,7 @@ export class Rider {
         this.hopping -= dt;
         // Jumping free: part company the moment the push is over, before the feet can drag the board up too.
         if (this.freely && this.hopping < HOP.push + HOP.tuck - 0.04 && (this.hopping <= HOP.tuck || !this.vehicle.wheels.some((w) => this.vehicle.onGround(w)))) { this.freely = false; this.leap(); return hip[1]; }
+        if (hop.grab) { if (this.hopping <= 0 || this.hopping > HOP.tuck) this.rest(); else for (const [, knee] of LEGS) { this.joints[knee].setMaxMotorTorque(70); this.joints[knee].setMotorSpeed(-6); } } // legs left quite straight would not fold to bring the wheel up
         if (this.hopping > HOP.tuck) { want = hop.extend; rate = HOP.speed; } else { want = -hop.crouch * 0.85; rate = 2000; }
       }
     }
@@ -269,11 +273,21 @@ export class Rider {
 
   /** With nothing to hold, the arms are held out for balance: wider in the air. */
   private balance(c: Controls) {
+    if (this.place.hop?.grab && (this.crouch > 0 || this.hopping > 0)) return this.grab(this.place.hop.grab);
     const air = this.vehicle.wheels.some((w) => this.vehicle.onGround(w)) ? 0 : 1, wave = this.vehicle.kicking * Math.sin(this.vehicle.stroke * 2 * Math.PI) * 30;
     const want = [-150 + air * 45 + wave + c.lean * 15, -215 - air * 40 + wave + c.lean * 15];
     ARMS.forEach(([shoulder, elbow], i) => {
       for (const [index, angle] of [[shoulder, want[i]], [elbow, 38]] as const) { const j = this.joints[index]; j.setMaxMotorTorque(index === shoulder ? 45 : 20); j.setMotorSpeed(clamp((angle * DEG - j.getJointAngle()) * 12, -12, 12)); }
     });
+  }
+
+  /** Both hands go down to the seat, to pull it up along with the feet. */
+  private grab(at: P) {
+    const { torso } = this.body, p = this.vehicle.chassis.getWorldPoint({ x: at[0] / ART, y: at[1] / ART }), q = torso.getLocalPoint(p), arm = reachFor(this.plan.shoulder, [q.x * ART, q.y * ART], this.plan.uarm, this.plan.farm, -1);
+    for (const [shoulder, elbow] of ARMS) for (const [i, want, torque] of [[shoulder, arm.upper, 45], [elbow, arm.lower - arm.upper, 25]]) {
+      const j = this.joints[i], [lo, hi] = [j.getLowerLimit(), j.getUpperLimit()], to = [want, want - 2 * Math.PI, want + 2 * Math.PI].find((a) => a >= lo && a <= hi) ?? clamp(want, lo, hi);
+      j.setMaxMotorTorque(torque); j.setMotorSpeed(clamp((to - j.getJointAngle()) * 16, -14, 14));
+    }
   }
 
   /** The kicking leg is placed by the stroke, so it ignores the ground until the rider comes off. */

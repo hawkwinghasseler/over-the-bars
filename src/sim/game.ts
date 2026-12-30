@@ -78,7 +78,7 @@ export class Game {
 
   crash(cause: CrashCause) {
     if (!this.rider.riding || this.finished) return;
-    for (const r of this.riders) r.letGo(cause === 'jumped' ? 110 * r.plan.size ** 2.4 : 0);
+    this.vehicle.loose = true; for (const r of this.riders) r.letGo(cause === 'jumped' ? 110 * r.plan.size ** 2.4 : 0);
     this.crashes++; this.cause = cause; this.offAt = this.focus.x;
     this.events.push({ type: 'crash', cause });
   }
