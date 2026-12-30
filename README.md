@@ -32,6 +32,8 @@ The arrow keys do the same as WASD. The bottom of the screen says what each inpu
 
 **Steam Deck.** In desktop mode Steam turns the sticks into mouse and key presses. Hold the ☰ button until the controls switch to gamepad. If the menu still finds no gamepad, the browser is not allowed to see it: browsers from the Discover store need permission once. The menu shows the command for your browser, for example `flatpak --user override --filesystem=/run/udev:ro com.google.Chrome`. Run it in Konsole, then close and reopen the browser. The menu says when a gamepad has been found and shows its readings. Without one, the shoulder buttons work as Ctrl and Alt: L1 brakes and R1 is power.
 
+**Courses.** Three are for anything. Each vehicle also has one made for it, which is picked when you choose the vehicle; you can still choose any other. Turning right over in the air and riding away counts as a flip, on any vehicle.
+
 Nothing rights a vehicle but the player. In the air it keeps the turn it had.
 
 Ctrl+W closes a browser tab, so ride in full screen (on by default), where Chrome and Edge let the game keep it. In a window the browser asks before closing.
@@ -50,13 +52,13 @@ The rider is a ragdoll the whole time. Riding is a few extra joints: a sprung se
 | `src/view` | Drawing. Rigby2D draws the rider and vehicle in the pose the physics gives. |
 | `art` | Scripts that make the figures. `npm run art` rebuilds `assets/`. |
 | `vendor/rigby2d` | Rigby2D's web runtime. |
-| `src/view/places.ts` | What each course looks like: skyline, buildings, what lies in the ground. |
+| `src/view/places.ts`, `venues.ts` | What each course looks like: skyline, buildings, what lies in the ground. `venues.ts` has the places made for one vehicle; `pen.ts` the drawing tools. |
 | `test` | `ride.test.ts` for the physics; `node test/browser.mjs` plays the real page in hidden Edge. |
 
 **Measurements.** Physics is in metres, kilograms and newtons. Positions on riders and vehicles are in art units: 800 to a metre, y up, measured from the vehicle's own origin.
 
 ## Adding things
 
-- **A course:** add a file to `src/data/levels`. It is a list of pieces laid end to end; `src/sim/level.ts` lists them all. `route` adds a raised road made of the same pieces, and `place` picks the scenery. `npx vite-node test/courses.ts` shows how hard each stretch is for each vehicle, and whether it can be passed without touching anything.
-- **A vehicle:** add it to `src/data/vehicles.json`, draw it in `art/vehicles.py`, give it bones in `art/rigs.py`, and add it to `art/build.sh`. Give it a `rider` of its own; other adults can be swapped in. `src/sim/types.ts` explains every field. The ones that make a vehicle feel different: `engine` (motor, `kick`, `thrust`, `pogo`, `unicycle`), `hop` (can it jump, with or without the rider), `crew` (more riders), `closed` (only its own riders fit), `only` (a short list of who fits), `course` (the one to suggest). `does` is the hint text for each input. `grip: null` means no handlebars, so the arms balance instead; `legs` sets how a standing rider's knees soak up landings (`npx vite-node test/drop.ts` measures it).
+- **A course:** add a file to `src/data/levels`. It is a list of pieces laid end to end; `src/sim/level.ts` lists them all. `route` adds a raised road made of the same pieces, and `place` picks the scenery. To make it a vehicle's own, name it as that vehicle's `course` in `vehicles.json`, and add its speeds to `OWN` in the test (`npx vite-node test/try.ts` finds them). `npx vite-node test/courses.ts` shows how hard each stretch is for each vehicle, and whether it can be passed without touching anything.
+- **A vehicle:** add it to `src/data/vehicles.json`, draw it in `art/vehicles.py`, give it bones in `art/rigs.py`, and add it to `art/build.sh`. Give it a `rider` of its own; other adults can be swapped in. `src/sim/types.ts` explains every field. The ones that make a vehicle feel different: `engine` (motor, `kick`, `thrust`, `pogo`, `unicycle`), `hop` (can it jump, with or without the rider), `crew` (more riders), `closed` (only its own riders fit), `only` (a short list of who fits), `course` (the one made for it). `does` is the hint text for each input. `grip: null` means no handlebars, so the arms balance instead; `legs` sets how a standing rider's knees soak up landings (`npx vite-node test/drop.ts` measures it).
 - **A rider:** add an entry to `PEOPLE` in `art/crew.py` (clothes, skin, hair, size), a head to one of the sheets in `art/src`, a line in `art/build.sh`, and the rider to `src/data/riders.json`. `bash art/build.sh gran pogo` rebuilds only those two. Long hair and capes are bone chains (`TAILS` in `art/people.py`) that swing in the game. The physics reads limb lengths from the rig.

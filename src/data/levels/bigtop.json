@@ -1,0 +1,8 @@
+{
+  "name": "The Quiet Act", "blurb": "One wheel, one wobbly bridge, no net, no applause until the end.",
+  "place": "circus", "sky": ["#fbe3c0", "#d98a9a"], "hills": ["#b0688a", "#8a4f78"], "ground": ["#5e3a4a", "#e0b45c"],
+  "pieces": [["flat", 12], ["bumps", 3, 5, 0.25], ["flat", 5], ["bridge", 8, 8], ["flat", 8], ["checkpoint"],
+    ["flat", 5], ["slope", 8, 0.7], ["flat", 4], ["slope", 9, -0.7], ["flat", 5], ["log", 0.07], ["flat", 6], ["checkpoint"],
+    ["flat", 5], ["bridge", 12, 12], ["flat", 5], ["steps", 2, 5, 0.08], ["flat", 6], ["checkpoint"],
+    ["flat", 5], ["hill", 8, 0.6], ["flat", 4], ["seesaw", 8], ["flat", 4], ["bridge", 8, 8], ["flat", 10], ["finish"]]
+}

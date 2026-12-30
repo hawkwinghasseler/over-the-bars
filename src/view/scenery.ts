@@ -1,9 +1,9 @@
 import type { Game } from '../sim/game';
 import { DECK, type Level, type LevelSpec, type Prop, rampOutline, type Route } from '../sim/level';
-import { dress, INK, Pen, PLACES, seeded, type Standing } from './places';
+import { INK, Pen, type Place, seeded } from './pen';
+import { dress, PLACES, type Standing } from './places';
 
 export interface Camera { x: number; y: number; zoom: number }
-type Look = (typeof PLACES)[keyof typeof PLACES];
 interface Puff { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number }
 interface Splinter { x: number; y: number; vx: number; vy: number; a: number; spin: number; w: number; age: number }
 
@@ -27,7 +27,8 @@ export class Scenery {
     const { c } = this, s = g.level.spec, sky = c.createLinearGradient(0, 0, 0, h);
     c.setTransform(1, 0, 0, 1, 0, 0); sky.addColorStop(0, s.sky[1]); sky.addColorStop(1, s.sky[0]); c.fillStyle = sky; c.fillRect(0, 0, w, h);
     const place = PLACES[s.place ?? 'quarry'];
-    this.weather(w, h, cam); this.hills(w, h, cam, 0.12, h * 0.5, s.hills[0], 1.7); this.skyline(w, h, cam, place); this.hills(w, h, cam, 0.3, h * 0.7, s.hills[1], 4.1);
+    if (!place.indoors) { this.weather(w, h, cam); this.hills(w, h, cam, 0.12, h * 0.5, s.hills[0], 1.7); }
+    this.skyline(w, h, cam, place); if (!place.indoors) this.hills(w, h, cam, 0.3, h * 0.7, s.hills[1], 4.1);
     c.setTransform(cam.zoom, 0, 0, -cam.zoom, w / 2 - cam.x * cam.zoom, h / 2 + cam.y * cam.zoom);
     c.lineJoin = 'round'; c.lineCap = 'round';
     const left = cam.x - w / 2 / cam.zoom - 2, right = cam.x + w / 2 / cam.zoom + 2, seen = (x: number) => x > left && x < right;
@@ -36,12 +37,12 @@ export class Scenery {
     if (seen(g.level.finish)) this.finish(g.level.finish, g.level.heightAt(g.level.finish));
     this.ground(g, left, right, cam.y - h / cam.zoom, s.ground, place);
     for (const r of g.level.routes) if (r.top[0].x < right && r.top[r.top.length - 1].x > left) this.route(g, r, place.route);
-    for (const p of g.level.props) if (p.body.isActive() && seen(p.body.getPosition().x)) this.prop(g, p, s.ground[1]);
+    for (const p of g.level.props) if (p.body.isActive() && seen(p.body.getPosition().x)) this.prop(g, p, place);
     this.splinters = this.splinters.filter((p) => (p.age += dt) < 1.6);
     for (const p of this.splinters) {
       p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.spin * dt;
       const floor = g.level.heightAt(p.x) + 0.04; if (p.y < floor && p.y > floor - 0.5) { p.y = floor; p.vy *= -0.3; p.vx *= 0.7; p.spin *= 0.5; }
-      c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.fillStyle = '#c98d4e'; c.strokeStyle = INK; c.lineWidth = 0.022; c.beginPath(); c.rect(-p.w / 2, -0.035, p.w, 0.07); c.fill(); c.stroke(); c.restore();
+      c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.fillStyle = place.crate ? '#e2c79a' : '#c98d4e'; c.strokeStyle = INK; c.lineWidth = 0.022; c.beginPath(); c.rect(-p.w / 2, -0.035, p.w, 0.07); c.fill(); c.stroke(); c.restore();
     }
     this.dust = this.dust.filter((d) => (d.age += dt) < d.life);
     for (const d of this.dust) { d.x += d.vx * dt; d.y += d.vy * dt; c.globalAlpha = 0.5 * (1 - d.age / d.life); c.fillStyle = s.ground[1]; c.beginPath(); c.arc(d.x, d.y, d.size * (1 + d.age * 1.5), 0, 7); c.fill(); }
@@ -57,7 +58,7 @@ export class Scenery {
   }
 
   /** Buildings, rock faces or works in the middle distance. */
-  private skyline(w: number, h: number, cam: Camera, place: Look) {
+  private skyline(w: number, h: number, cam: Camera, place: Place) {
     const { c } = this, k = h / 14, step = place.skyline.width * k, shift = cam.x * cam.zoom * 0.2, pen = new Pen(c, 0);
     for (let i = Math.floor(shift / step); i * step - shift < w; i++) { c.save(); c.translate(i * step - shift, h * 0.64 + cam.y * cam.zoom * 0.06); c.scale(k, -k); place.skyline.draw(pen, seeded(i + 500)); c.restore(); }
   }
@@ -77,7 +78,7 @@ export class Scenery {
     c.lineTo(w + 24, h); c.fill();
   }
 
-  private ground(g: Game, left: number, right: number, floor: number, [soil, top]: [string, string], place: Look) {
+  private ground(g: Game, left: number, right: number, floor: number, [soil, top]: [string, string], place: Place) {
     const { c } = this, pts = g.level.points.slice(1, -1);
     let a = pts.findIndex((p) => p.x > left) - 2, b = pts.findIndex((p) => p.x > right) + 1;
     a = Math.max(0, a); if (b <= 0) b = pts.length;
@@ -89,14 +90,14 @@ export class Scenery {
     const pen = new Pen(c, 0), rim = new Pen(c, 0.018);
     for (let i = Math.floor(left / 0.9); i * 0.9 < right; i++) { const r = seeded(i + 4000), x = (i + r()) * 0.9; c.save(); c.translate(x, g.level.heightAt(x) - 0.6 - r() * r() * 5); c.rotate(r() * 2 - 1); c.globalAlpha = 0.7; place.buried(pen, r); c.restore(); }
     path(); c.strokeStyle = top; c.lineWidth = 0.42; c.stroke(); path(); c.strokeStyle = '#ffffff30'; c.lineWidth = 0.13; c.stroke();
-    if (place === PLACES.town) { c.save(); c.translate(0, -0.13); path(); c.lineCap = 'butt'; c.setLineDash([0.05, 1.6]); c.strokeStyle = '#5d5a68'; c.lineWidth = 0.18; c.stroke(); c.restore(); } // kerb stones
+    if (place.joints) { c.save(); c.translate(0, -0.13); path(); c.lineCap = 'butt'; c.setLineDash([0.05, place.joints[1]]); c.strokeStyle = place.joints[0]; c.lineWidth = 0.18; c.stroke(); c.restore(); }
     c.restore();
     for (let i = Math.floor(left / 0.7); i * 0.7 < right; i++) { const r = seeded(i + 8000), x = (i + r()) * 0.7; if (r() < 0.45 || Math.abs(g.level.heightAt(x + 0.15) - g.level.heightAt(x - 0.15)) > 0.25) continue; c.save(); c.translate(x, g.level.heightAt(x)); place.edge(rim, r); c.restore(); }
     path(); c.strokeStyle = INK; c.lineWidth = 0.055; c.stroke();
   }
 
   /** A raised way: brick piers in the town, braced poles elsewhere, and a deck with a bright lip so it reads as something to ride on. */
-  private route(g: Game, { top }: Route, look: Look['route']) {
+  private route(g: Game, { top }: Route, look: Place['route']) {
     const { c } = this, a = top[0], b = top[top.length - 1], n = Math.max(1, Math.round((b.x - a.x - 1) / 3)), deck = () => { c.beginPath(); for (const p of top) c.lineTo(p.x, p.y); }, pen = new Pen(c);
     const feet = Array.from({ length: n + 1 }, (_, i) => { const x = a.x + 0.5 + ((b.x - a.x - 1) * i) / n; return { x, y: g.level.under(x, Infinity) - DECK, foot: g.level.heightAt(x) }; }).filter((f) => f.y - f.foot > 0.1);
     if (look.brace) feet.forEach((f, i) => { const q = feet[i + 1]; if (!q || q.x - f.x > 4) return; pen.rod(0.045, look.post, f.x, Math.max(f.foot, f.y - 2.2), q.x, q.y); pen.rod(0.045, look.post, f.x, f.y, q.x, Math.max(q.foot, q.y - 2.2)); });
@@ -110,7 +111,7 @@ export class Scenery {
     c.translate(0, DECK / 2 - 0.045); deck(); c.strokeStyle = '#f6c945'; c.lineWidth = 0.05; c.stroke(); c.restore();
   }
 
-  private prop(g: Game, { kind, body, w, h, home }: Prop, _top: string) {
+  private prop(g: Game, { kind, body, w, h, home }: Prop, place: Place) {
     const { c } = this, p = body.getPosition();
     if (kind === 'bar') { // the posts stay where they are
       const y = g.level.under(home.x, home.y); c.lineWidth = 0.07; c.strokeStyle = INK; c.beginPath(); c.moveTo(home.x, y); c.lineTo(home.x, home.y + 0.12); c.stroke(); c.lineWidth = 0.035; c.strokeStyle = '#f6ead0'; c.stroke();
@@ -119,7 +120,9 @@ export class Scenery {
       const y = g.level.under(home.x + 1, home.y), up = home.y + 0.45; for (const [colour, width] of [[INK, 0.12], ['#8a5a34', 0.06]] as const) { c.strokeStyle = colour; c.lineWidth = width; c.beginPath(); c.moveTo(home.x + 1, y); c.lineTo(home.x + 1, up); c.lineTo(home.x - 0.15, up); c.moveTo(home.x + 1, up - 0.45); c.lineTo(home.x + 0.55, up); c.stroke(); }
     }
     c.save(); c.translate(p.x, p.y); c.rotate(body.getAngle()); c.lineWidth = 0.035; c.strokeStyle = INK;
-    if (kind === 'ramp') {
+    const own = kind === 'crate' ? place.crate : kind === 'barrel' ? place.barrel : kind === 'log' ? place.log : undefined;
+    if (own) { c.scale(w, h); own(new Pen(c, 0.035 / w), seeded(Math.round(home.x * 50 + home.y * 90))); }
+    else if (kind === 'ramp') {
       c.fillStyle = '#a8713c'; c.beginPath(); for (const q of rampOutline(w, h)) c.lineTo(q.x, q.y); c.closePath(); c.fill(); c.stroke();
     } else if (kind === 'sign') {
       c.lineWidth = 0.05; c.beginPath(); c.moveTo(0, h / 2); c.lineTo(0, h / 2 + 0.1); c.stroke(); c.lineWidth = 0.035;

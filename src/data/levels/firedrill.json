@@ -1,0 +1,8 @@
+{
+  "name": "Casual Friday", "blurb": "Forty floors down, all of them carpeted. The lift is out of order.",
+  "place": "office", "sky": ["#e9ebe4", "#d5dbd8"], "hills": ["#c2cbc9", "#aebab9"], "ground": ["#4f5660", "#6f8fa3"],
+  "pieces": [["flat", 5], ["grade", 18, -2.6], ["flat", 6], ["log", 0.06], ["flat", 6], ["grade", 12, -1.6], ["flat", 3], ["pit", 0.7, 2], ["grade", 14, -1.6], ["checkpoint"],
+    ["grade", 16, -2.6], ["flat", 4], ["steps", 1, 5, 0.1], ["hill", 7, 0.7], ["grade", 10, -1.4], ["crates", 2, 2, 0.35], ["grade", 12, -1.4], ["flat", 3], ["checkpoint"],
+    ["grade", 16, -3], ["flat", 3], ["kicker", 4, 0.6], ["pit", 1.8, 3], ["grade", 16, -1.6], ["log", 0.06], ["grade", 12, -1.4], ["checkpoint"],
+    ["grade", 16, -2.8], ["flat", 3], ["kicker", 4, 0.5], ["route", 2.8, 0, [["flat", 8], ["grade", 12, -1]]], ["grade", 2.8, -2], ["slope", 5, -0.6], ["grade", 20, -1.8], ["flat", 3], ["crates", 3, 2, 0.35], ["grade", 10, -0.8], ["flat", 8], ["finish"]]
+}

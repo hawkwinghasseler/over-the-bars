@@ -1,0 +1,8 @@
+{
+  "name": "Splash Landing", "blurb": "The water park closed an hour ago. Nobody told Clive.",
+  "place": "waterpark", "sky": ["#dff4f4", "#7cc7e0"], "hills": ["#7fc4cf", "#52a3b8"], "ground": ["#3f6f8c", "#7fd6e0"],
+  "pieces": [["flat", 5], ["grade", 24, -4.4], ["hill", 9, 1.4], ["grade", 10, -1.8], ["flat", 4], ["crates", 4, 3, 0.4], ["flat", 5], ["grade", 18, -4.7], ["hill", 5, 1], ["flat", 7], ["checkpoint"],
+    ["grade", 20, -4.4], ["hill", 6, 1], ["grade", 12, -2.6], ["flat", 3], ["kicker", 6, 0.9], ["pit", 3, 3], ["grade", 12, -1.6], ["grade", 12, -2.4], ["hill", 4, 1.2], ["flat", 7], ["checkpoint"],
+    ["grade", 24, -6], ["flat", 3], ["kicker", 5, 0.9], ["route", 4.4, 0.2, [["flat", 12], ["grade", 10, -1], ["kicker", 3, 0.4]]], ["slope", 6, -3.2], ["flat", 8], ["barrels", 4, 0.25], ["flat", 8], ["grade", 14, -2], ["hill", 8, 1.1], ["flat", 6], ["checkpoint"],
+    ["grade", 20, -4.6], ["rotten", 8, 8], ["grade", 8, -1], ["hill", 8, 1.4], ["grade", 12, -3], ["flat", 3], ["kicker", 6, 1], ["pit", 3, 4], ["grade", 14, -1.2], ["crates", 5, 4, 0.4], ["flat", 12], ["grade", 18, -4.7], ["hill", 4, 1.2], ["flat", 9], ["grade", 18, -4.7], ["hill", 5, 1], ["flat", 9], ["finish"]]
+}

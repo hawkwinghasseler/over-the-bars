@@ -1,0 +1,8 @@
+{
+  "name": "The Great Exhibition", "blurb": "A tall wheel steps over what a small one trips on. Descend with decorum.",
+  "place": "victorian", "sky": ["#f2e6cc", "#c9b79a"], "hills": ["#b3a78c", "#8f8a78"], "ground": ["#5a4a42", "#a89a88"],
+  "pieces": [["flat", 14], ["log", 0.25], ["flat", 8], ["steps", 3, 5, 0.2], ["flat", 8], ["slope", 14, -3.2], ["flat", 3], ["log", 0.25], ["flat", 10], ["checkpoint"],
+    ["flat", 5], ["bridge", 10, 10], ["flat", 8], ["grade", 14, 2.8], ["flat", 5], ["slope", 12, -4], ["flat", 2], ["bumps", 3, 4.5, 0.6], ["flat", 8], ["pit", 0.45, 2], ["flat", 6], ["checkpoint"],
+    ["flat", 6], ["steps", 3, 4, 0.25], ["flat", 5], ["slope", 18, -5], ["flat", 3], ["log", 0.25], ["flat", 8], ["crates", 2, 2, 0.3], ["flat", 12], ["checkpoint"],
+    ["flat", 6], ["log", 0.18], ["flat", 1.6], ["log", 0.18], ["flat", 1.6], ["log", 0.18], ["flat", 10], ["rotten", 8, 8], ["flat", 6], ["steps", 3, 4, 0.22], ["flat", 5], ["slope", 12, -3.4], ["flat", 3], ["hill", 6, 1], ["flat", 12], ["finish"]]
+}

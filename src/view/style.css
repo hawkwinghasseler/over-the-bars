@@ -19,19 +19,19 @@ label span { display: block; font-size: 14px; line-height: 1.3; }
 #vehicles label { margin: 0; padding: 4px 6px 5px 32px; font-size: 15px; }
 #vehicles input { left: 9px; top: 7px; }
 #vehicles span { display: none; }
-#about, #who { margin: 6px 12px 0; font-size: 14px; line-height: 1.3; min-height: 2.6em; }
+#about, #who, #course { margin: 6px 12px 0; font-size: 14px; line-height: 1.3; min-height: 2.6em; }
 #pad { margin: 0; font-size: 14px; line-height: 1.3; font-variant-numeric: tabular-nums; }
 #deck { font-size: 14px; line-height: 1.35; }
 #deck summary { cursor: pointer; font-weight: 700; }
 #deck p { margin: 4px 0; }
 #deck code { display: block; padding: 6px 8px; border-radius: 6px; background: var(--ink); color: var(--paper); overflow-wrap: anywhere; user-select: all; }
 #who { min-height: 1.3em; }
+#course { min-height: 2.6em; }
 legend label { padding: 0; }
 legend label:hover { background: none; }
 select { font: inherit; font-weight: 700; width: 100%; padding: 6px 8px; border: 3px solid var(--ink); border-radius: 8px; background: #fffaf0; color: var(--ink); }
 select:disabled { opacity: 1; background: none; border-color: transparent; appearance: none; }
 button { font: inherit; font-size: 20px; font-weight: 800; padding: 9px; border: 3px solid var(--ink); border-radius: 10px; background: var(--red); color: #fff; cursor: pointer; }
-#levels label:not(:has(:checked)) span { display: none; }
 #full { padding-top: 2px; padding-bottom: 2px; flex: none; }
 #full input { top: 6px; }
 #full:has(:checked) { background: none; color: inherit; }

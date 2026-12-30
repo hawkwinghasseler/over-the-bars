@@ -15,7 +15,7 @@ export type Piece =
   | ['crates', number, number, number] | ['seesaw', number] | ['bridge', number, number] | ['log', number] | ['hurdle', number]
   | ['barrels', number, number] | ['sign', number] | ['rotten', number, number] | ['ferry', number, number, number]
   | ['route', number, number, Piece[]] | ['checkpoint'] | ['finish'];
-export interface LevelSpec { name: string; blurb: string; /** What it looks like, from src/view/places.ts. */ place?: 'town' | 'quarry' | 'scrapyard'; sky: [string, string]; hills: [string, string]; ground: [string, string]; pieces: Piece[] }
+export interface LevelSpec { name: string; blurb: string; /** What it looks like: a name from src/view/places.ts or venues.ts. */ place?: string; sky: [string, string]; hills: [string, string]; ground: [string, string]; pieces: Piece[] }
 
 /** `used`: someone has been on it since the last start. */
 export interface Route { top: { x: number; y: number }[]; body: Body; used: boolean }
@@ -102,7 +102,7 @@ export class Level {
     for (const { prop, from, to, period } of this.ferries) { const x = (from + to) / 2 - ((to - from) / 2) * Math.cos((this.time * 2 * Math.PI) / period); prop.body.setLinearVelocity({ x: (x - prop.body.getPosition().x) / dt, y: 0 }); }
     const touched = (b: Body) => { for (let c = b.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && c.other?.isDynamic()) return true; return false; };
     for (const p of this.props) if (p.kind === 'rotten' && !p.body.isDynamic()) { if (p.since !== undefined) p.since += dt; else if (touched(p.body)) p.since = 0; if (p.since! > ROTTEN) { p.body.setDynamic(); setMass(p.body, 12); } }
-    for (const r of this.routes) r.used ||= touched(r.body);
+    for (const r of this.routes) for (let c = r.body.getContactList(); c && !r.used; c = c.next ?? null) r.used = c.contact.isTouching() && [c.contact.getFixtureA(), c.contact.getFixtureB()].some((f) => f.getFilterCategoryBits() === HIT.vehicle);
   }
 
   /** Highest ground at x, not counting raised routes. */

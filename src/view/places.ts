@@ -1,40 +1,7 @@
 import type { Level } from '../sim/level';
 
-/** What each course looks like: a skyline, things standing beside the track, what is in the ground, and how raised routes are built. For looks only. */
-export type PlaceName = 'town' | 'quarry' | 'scrapyard';
-type C = CanvasRenderingContext2D;
-type Rand = () => number;
-/** Draws one thing at the origin, in metres, y up. */
-type Draw = (p: Pen, r: Rand) => void;
-interface Thing { width: number; often: number; draw: Draw }
-interface Place {
-  things: Thing[];
-  /** One stretch of the far skyline; units are a fourteenth of the screen height. */
-  skyline: { width: number; draw: Draw };
-  /** Something small lying in the ground, about half a metre across. */
-  buried: Draw;
-  /** What grows or lies along the edge of the track. */
-  edge: Draw;
-  route: { deck: string; post: string; width: number; brace: boolean };
-}
-
-export const INK = '#121212';
-/** The same numbers for the same seed, so a place looks the same every time. */
-export const seeded = (seed: number): Rand => { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-const pick = <T>(r: Rand, ...all: T[]) => all[Math.floor(r() * all.length)];
-
-/** Simple outlined shapes. */
-export class Pen {
-  constructor(readonly c: C, private outline = 0.03, private ink = INK) {}
-  private ends(fill: string | null) { const { c } = this; if (fill) { c.fillStyle = fill; c.fill(); } if (this.outline) { c.lineWidth = this.outline; c.strokeStyle = this.ink; c.stroke(); } }
-  box(x: number, y: number, w: number, h: number, fill: string) { this.c.beginPath(); this.c.rect(x, y, w, h); this.ends(fill); }
-  /** No outline. */
-  fill(x: number, y: number, w: number, h: number, fill: string) { this.c.fillStyle = fill; this.c.fillRect(x, y, w, h); }
-  poly(fill: string, ...p: number[]) { const { c } = this; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.closePath(); this.ends(fill); }
-  disc(x: number, y: number, r: number, fill: string) { this.c.beginPath(); this.c.arc(x, y, r, 0, 7); this.ends(fill); }
-  rod(width: number, colour: string, ...p: number[]) { const { c } = this, path = () => { c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); }; if (this.outline) { path(); c.lineWidth = width + this.outline * 2; c.strokeStyle = this.ink; c.stroke(); } path(); c.lineWidth = width; c.strokeStyle = colour; c.stroke(); }
-  wheel(x: number, y: number, r: number, hub = '#a9a8a4') { this.disc(x, y, r, '#33333a'); this.disc(x, y, r * 0.5, hub); }
-}
+import { type Draw, INK, type Pen, pick, type Place, type Rand, seeded, stone, type Thing, tuft } from './pen';
+import { VENUES } from './venues';
 
 // ---- town
 const window_ = (p: Pen, x: number, y: number, lit: boolean, w = 0.8, h = 0.95) => { p.box(x, y, w, h, lit ? '#ffe2a0' : '#8fb0bd'); p.rod(0.02, '#f3ecdc', x + w / 2, y, x + w / 2, y + h); p.rod(0.02, '#f3ecdc', x, y + h * 0.55, x + w, y + h * 0.55); p.box(x - 0.07, y - 0.1, w + 0.14, 0.1, '#f3ecdc'); };
@@ -85,13 +52,12 @@ const junk: Draw = (p, r) => { p.box(0, -0.2, 0.75, 1.75, '#dfe4e0'); p.rod(0.03
 const drums: Draw = (p, r) => { for (const [x, y] of [[0, 0], [0.75, 0], [1.5, 0], [0.38, 0.95], [1.13, 0.95]]) { if (y && r() < 0.4) continue; p.box(x, y, 0.66, 0.94, pick(r, '#4f7ca8', '#b4553f', '#5a7d5a', '#c79a3c')); for (const q of [0.3, 0.62]) p.fill(x, y + q, 0.66, 0.05, '#00000040'); } };
 const works: Draw = (p, r) => { const a = '#5f8389', b = '#547880', d = '#4a6b73'; p.fill(0, -9, 11.05, 9.9, b); p.fill(0.5, -9, 4, 11, a); for (let i = 0; i < 4; i++) p.poly(d, 5 + i * 1.4, 0.9, 5 + i * 1.4, 1.9, 6.4 + i * 1.4, 0.9); for (let i = 0; i < 6; i++) p.fill(0.8 + i * 0.6, 1.1, 0.35, 0.45, r() < 0.5 ? '#f3dc9a' : d); for (const x of [1.3, 2.6]) { p.fill(x, 2, 0.45, 3.1 + r(), d); p.fill(x - 0.05, 4.6, 0.55, 0.15, '#b9685a'); } if (r() < 0.6) { const x = 7 + r() * 2; p.rod(0.09, d, x, 0, x, 5, x - 2.4, 5, x + 1.3, 5); p.rod(0.04, d, x - 2.3, 5, x, 5.8, x + 1.2, 5); p.rod(0.03, d, x - 2, 5, x - 2, 3.4); } };
 
-const stone = (...colours: string[]): Draw => (p, r) => { const s = 0.12 + r() * 0.22; p.poly(pick(r, ...colours), -s, 0, -s * 0.6, s * 0.7, s * 0.5, s * 0.8, s, s * 0.1, s * 0.4, -s * 0.6, -s * 0.5, -s * 0.5); };
-const tuft = (colour: string): Draw => (p, r) => { const h = 0.12 + r() * 0.16; p.rod(0.03, colour, -0.1, 0, -0.16, h * 0.8); p.rod(0.03, colour, 0, 0, 0.02, h * 1.2); p.rod(0.03, colour, 0.1, 0, 0.18, h * 0.8); };
-
-export const PLACES: Record<PlaceName, Place> = {
+/** What each course looks like. Those made for one vehicle are in venues.ts. */
+export const PLACES: Record<string, Place> = {
+  ...VENUES,
   town: {
     things: [{ width: 7, often: 5, draw: house }, { width: 2.6, often: 4, draw: tree }, { width: 1.8, often: 2, draw: lamp }, { width: 4.2, often: 2, draw: fence }, { width: 4.3, often: 2, draw: hedge }, { width: 4.6, often: 1.5, draw: car }, { width: 1.7, often: 1.5, draw: bins }, { width: 5, often: 1.2, draw: washing }, { width: 0.9, often: 1, draw: post }],
-    skyline: { width: 11, draw: townline }, edge: tuft('#6f9a4e'), route: { deck: '#c4b49a', post: '#a5695a', width: 0.5, brace: false },
+    skyline: { width: 11, draw: townline }, edge: tuft('#6f9a4e'), route: { deck: '#c4b49a', post: '#a5695a', width: 0.5, brace: false }, joints: ['#5d5a68', 1.6],
     buried: (p, r) => { if (r() < 0.25) { p.rod(0.22, '#7d8a8f', -0.7, 0, 0.7, 0); p.box(-0.1, -0.16, 0.2, 0.32, '#7d8a8f'); } else if (r() < 0.5) p.box(-0.2, -0.09, 0.4, 0.18, '#8a5a4e'); else stone('#5a5268', '#4d465a')(p, r); },
   },
   quarry: {
@@ -112,7 +78,7 @@ export function dress(level: Level, place: Place): Standing[] {
   while (x < last - 4) {
     let k = r() * sum, thing = place.things[0]; for (const t of place.things) { if ((k -= t.often) < 0) { thing = t; break; } }
     if (thing === before) thing = place.things[Math.floor(r() * place.things.length)];
-    const heights = Array.from({ length: 9 }, (_, i) => level.heightAt(x + (thing.width * i) / 8)), low = Math.min(...heights), high = Math.max(...heights);
+    const heights = Array.from({ length: 41 }, (_, i) => level.heightAt(x + (thing.width * i) / 40)), low = Math.min(...heights), high = Math.max(...heights);
     const clear = !level.checkpoints.some((c) => c > x - 1.2 && c < x + thing.width * 0.6) && !(level.finish > x - 4 && level.finish < x + thing.width);
     if (high - low < 1.3 && clear) { out.push({ x, y: low, seed: out.length + 11, width: thing.width, draw: thing.draw }); before = thing; x += thing.width + r() * 2.2; } else x += 1;
   }

@@ -1,0 +1,9 @@
+{
+  "name": "Trials and Errors", "blurb": "Steep ramps, big blocks and enough air to loop it. Flips count.",
+  "place": "arena", "sky": ["#f4cf9f", "#5d6f9c"], "hills": ["#7d82a6", "#5b6088"], "ground": ["#4c3a38", "#b87440"],
+  "pieces": [["flat", 14], ["log", 0.2], ["flat", 8], ["steps", 2, 5, 0.25], ["flat", 3], ["kicker", 4, 1.2], ["flat", 12], ["crates", 2, 3, 0.4], ["flat", 5], ["kicker", 4, 1], ["pit", 3, 3], ["flat", 12], ["checkpoint"],
+    ["flat", 16], ["kicker", 6, 2.8], ["pit", 4, 5], ["slope", 14, -6], ["flat", 20], ["log", 0.2], ["flat", 7], ["log", 0.2], ["flat", 8], ["checkpoint"],
+    ["flat", 8], ["seesaw", 7], ["flat", 5], ["grade", 6, 2.6], ["flat", 4], ["kicker", 3, 0.5], ["pit", 3, 5], ["flat", 9], ["grade", 0.3, -1.6], ["flat", 10], ["grade", 6, 2.6], ["flat", 4], ["grade", 0.3, -2], ["flat", 12], ["checkpoint"],
+    ["flat", 4], ["slope", 14, -5], ["flat", 5], ["kicker", 7, 3], ["route", 6, 2.4, [["flat", 10], ["log", 0.2], ["flat", 10], ["kicker", 5, 1.6]]], ["flat", 12], ["crates", 3, 4, 0.4], ["flat", 24], ["checkpoint"],
+    ["flat", 4], ["slope", 12, -5], ["flat", 4], ["kicker", 7, 3.2], ["pit", 7, 6], ["slope", 12, -4], ["flat", 24], ["finish"]]
+}

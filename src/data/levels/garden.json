@@ -1,0 +1,8 @@
+{
+  "name": "Mind the Begonias", "blurb": "Nana knows a short cut. It is mostly flowerbeds.",
+  "place": "garden", "sky": ["#e8f3dc", "#b3dced"], "hills": ["#9dc98f", "#76ad72"], "ground": ["#5a4030", "#7db35a"],
+  "pieces": [["flat", 10], ["steps", 1, 5, 0.12], ["flat", 3], ["log", 0.1], ["flat", 5], ["checkpoint"],
+    ["flat", 4], ["steps", 3, 3, 0.15], ["flat", 6], ["pit", 0.6, 2], ["flat", 6], ["checkpoint"],
+    ["flat", 4], ["slope", 8, -1], ["flat", 4], ["bridge", 5, 5], ["flat", 4], ["log", 0.15], ["flat", 5], ["checkpoint"],
+    ["flat", 6], ["pit", 0.5, 2], ["flat", 7], ["steps", 2, 3, 0.15], ["flat", 5], ["log", 0.1], ["flat", 5], ["finish"]]
+}

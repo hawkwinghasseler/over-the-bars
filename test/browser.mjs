@@ -25,16 +25,20 @@ try {
     await tap(9); const open = !document.getElementById('menu').hidden; document.querySelector('input[value=bicycle]').focus(); await tap(13); await tap(15); const v = play.choice.vehicle; await tap(9); return { c, hint, open, v, riding: document.getElementById('menu').hidden }; });
   if (pad.c.throttle !== 0.5 || !pad.c.analog || pad.c.lean !== -1 || !(pad.c.stance < -0.4 && pad.c.stance > -0.7) || !pad.hint.startsWith('RT') || !pad.open || pad.v !== 'longboard' || !pad.riding) problems.push(`Gamepad: ${JSON.stringify(pad)}`);
   await page.evaluate(() => { navigator.getGamepads = () => []; }); await page.screenshot({ path: 'test/shots/hints.png' });
-  // The bathtub has no engine, so it brings its own course. The trolley only takes its own two riders.
+  // Every vehicle brings its own course, and another can be chosen. The trolley only takes its own two riders.
   await page.keyboard.press('Escape');
-  await page.getByText('Bathtub', { exact: true }).click(); if (!(await page.getByLabel(/Down the Drain/).isChecked())) problems.push('The bathtub did not pick the downhill course');
+  await page.getByText('Bathtub', { exact: true }).click(); const course = () => page.evaluate(() => [window.play.choice.level, document.getElementById('level').value, window.play.game.level.spec.name].join()); if ((await course()) !== 'bathnight,bathnight,Splash Landing') problems.push(`The bathtub picked ${await course()}`); await page.screenshot({ path: 'test/shots/menu-tub.png' });
+  await page.locator('#level').selectOption('downhill'); if ((await course()) !== 'downhill,downhill,Down the Drain') problems.push(`Choosing a course gave ${await course()}`);
   await page.getByText('Shopping trolley', { exact: true }).click(); if (!(await page.locator('#rider').isDisabled())) problems.push('The trolley offers other riders');
   await page.getByText('Skateboard', { exact: true }).click(); await page.locator('#rider').selectOption('gran'); await page.waitForTimeout(400); await page.screenshot({ path: 'test/shots/menu-swapped.png' });
   if ((await page.evaluate(() => window.play.game.rider.spec.name)) !== 'Nana Bounce') problems.push('Swapping the rider did nothing');
   const only = process.argv[2]?.split(',');
-  for (const [rider, vehicle, level, speed, stops] of [['', 'bicycle', 'quarry', 8, [30, 87, 187]], ['', 'motorbike', 'scrapyard', 11, [43, 152]], ['', 'skateboard', 'quarry', 7, [60, 111.2]], ['', 'longboard', 'scrapyard', 8, [17.7, 40]],
-    ['', 'kickscooter', 'scrapyard', 8, [17.7, 43]], ['', 'escooter', 'quarry', 9, [60, 108]], ['', 'tandem', 'quarry', 7, [30, 108]], ['', 'penny', 'quarry', 7, [30, 108]], ['', 'chair', 'downhill', 8, [30, 60]], ['', 'pogo', 'quarry', 7, [12, 30]],
-    ['', 'unicycle', 'quarry', 7, [30, 60]], ['', 'tub', 'downhill', 8, [45, 110]], ['', 'trolley', 'downhill', 8, [45, 110]], ['', 'soapbox', 'downhill', 9, [45, 110]], ['shark', 'soapbox', 'downhill', 9, [30]], ['gran', 'motorbike', 'quarry', 9, [30]]]) {
+  // Every course draws from end to end, with nothing that hangs or fails.
+  for (const name of await page.evaluate(() => [...document.querySelectorAll('#level option')].map((o) => o.value))) {
+    await page.evaluate(async (l) => { const { play } = window; play.choice.level = l; play.ride(); const g = play.game; for (let x = 6; x < g.level.finish; x += 9) { const dx = x - g.focus.x; for (let b = g.world.getBodyList(); b; b = b.getNext()) if (g.riders.some((r) => Object.values(r.body).includes(b)) || b === g.vehicle.chassis || g.vehicle.wheels.some((w) => w.body === b)) { const p = b.getPosition(); b.setTransform({ x: p.x + dx, y: p.y }, b.getAngle()); } play.frame(1 / 60, { throttle: 0, brake: 0, lean: 0, stance: 0, eject: false }); } }, name); }
+  for (const [rider, vehicle, level, speed, stops] of [['', 'bicycle', 'milkrun', 11, [30, 74, 120]], ['', 'motorbike', 'trials', 11, [40, 98]], ['', 'skateboard', 'skatepark', 9, [30, 56]], ['', 'longboard', 'campus', 8, [26.5, 60]],
+    ['', 'kickscooter', 'mall', 8, [26, 60]], ['', 'escooter', 'rushhour', 9, [38, 125]], ['', 'tandem', 'seafront', 8, [30, 100]], ['', 'penny', 'exhibition', 7, [30, 108]], ['', 'chair', 'firedrill', 8, [30, 60]], ['', 'pogo', 'garden', 7, [12, 30]],
+    ['', 'unicycle', 'bigtop', 7, [30, 60]], ['', 'tub', 'bathnight', 8, [45, 110]], ['', 'trolley', 'aisle', 6, [20, 60]], ['', 'soapbox', 'derby', 8, [45, 110]], ['shark', 'soapbox', 'downhill', 9, [30]], ['gran', 'motorbike', 'quarry', 9, [30]]]) {
     if (only && !only.includes(vehicle)) continue;
     await page.evaluate(async ([r, v, l]) => { const { play } = window; play.choice.rider = r; play.choice.vehicle = v; play.choice.level = l; play.ride(); play.bot = (await import('/test/helpers.ts')).pilot; }, [rider, vehicle, level]);
     await page.waitForTimeout(500);
