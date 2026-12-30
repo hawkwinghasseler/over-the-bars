@@ -21,7 +21,7 @@ export interface Place {
    * Only for things light enough to jump. How far the hips drop and rise (art units) when the rider crouches and springs up.
    * `free`: nothing ties the feet down, so the rider jumps off and the board rolls on underneath. `ollie`: unless leaning back, which brings the board along.
    */
-  hop?: { crouch: number; extend: number; free?: boolean; ollie?: boolean };
+  hop?: { crouch: number; extend: number; free?: boolean; ollie?: boolean; /** Where the hands take hold to pull the vehicle up, when it has no handlebars. */ grab?: P };
   /** How the legs soak up landings; seated riders use a stiffer default. */
   legs?: Legs;
   /** Most torque (N m) used to keep the body upright. Lower for a short deck, or it tips. */
@@ -53,6 +53,10 @@ export interface VehicleSpec extends Place {
     /** Always pushed by a jet of air from this point: newtons, how far power and brake can swing its push (degrees), and how fast (degrees a second). It stays where it is left. */ thrust?: { force: number; at: P; aim: [number, number]; turn: number };
     /** One wheel, and nobody helps with the balancing. `pedal` is N m. */ unicycle?: { pedal: number };
     /** A sprung stick: share of the landing speed it gives back, what a perfectly timed push adds, and the slowest and fastest take-off (m/s). */ pogo?: { keep: number; push: number; idle: number; most: number } }; brake: number; leanTorque: number;
+  /** Arms held out (N m s): slows every turn, whichever way it goes. It never brings anything back upright. */
+  sway?: number;
+  /** Leaning against the way it is going, to slow down, works better the faster it goes: this much more for every m/s. */
+  rein?: number;
   /** W and S move the rider and they stay there, as on things you sit in. Otherwise letting go returns to the middle. */
   holds?: boolean;
 }

@@ -23,8 +23,8 @@ The arrow keys do the same as WASD. The bottom of the screen says what each inpu
 
 - **Skateboard, kick scooter and office chair:** one press is one kick. On a key, hold it longer for a harder kick; on a trigger, pull it further.
 - **Boards:** crouch and let go, and the rider jumps alone while the board rolls on underneath. Lean back as you let go and the board comes along.
-- **Pogo stick:** leaning turns it, and it keeps turning until you lean the other way. Crouch, and let go just as it lands to bounce higher.
-- **Unicycle:** pedalling pushes the wheel out from under you, so lean into it first. Nobody helps with the balance.
+- **Pogo stick:** leaning turns it, and it keeps turning until you lean the other way. Lean back to slow down. Crouch, and let go just as it lands to bounce higher.
+- **Unicycle:** pedalling pushes the wheel out from under you, so lean into it first. Outstretched arms make it tip slowly, but nothing brings you back up. S crouches and takes hold of the seat; let go to hop, but get upright first.
 - **Bikes:** the pedals freewheel. Faster than your legs can turn, pedalling adds nothing. On the penny-farthing they cannot freewheel, so the feet come off and there is no power, and little brake, until it slows down.
 - **Shopping trolley:** the leaf blower is weak and always on. Power and brake turn it, and it stays where you leave it.
 - **Bathtub, trolley and soapbox:** W and S set how you sit, and you stay like that.

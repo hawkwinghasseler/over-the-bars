@@ -9,6 +9,10 @@ export type Limb = (typeof LIMBS)[number];
 const MASS: Record<string, number> = { torso: 38, neck: 1.2, head: 4.3, thigh: 8, shin: 4.5, uarm: 2.2, farm: 1.8 };
 /** Shoulder and elbow of each arm in `joints`. */
 const ARMS = [[3, 4], [7, 8]] as const;
+/** Extra moment of inertia of an adult's neck, kg m2. */
+const NECK_TURN = 0.02;
+/** The most speed jumping off gives the vehicle in any direction, m/s. */
+const RECOIL = 2.5;
 /** Hip and knee of each leg. */
 const LEGS = [[1, 2], [5, 6]] as const;
 /** Neck and head in `joints`. */
@@ -21,6 +25,8 @@ const SEATED: Legs = { spring: 13000, give: 1500, brace: Infinity, rise: 1500, t
 const HOP = { push: 0.16, tuck: 0.45, speed: 3000, stiff: 39000 };
 /** How far above standing the hips rise to meet a landing, in art units. */
 const REACH = 40;
+/** The most a leg is stretched to meet a landing, as a share of its length. */
+const BENT = 0.9;
 /** Ankle as seen from the pedal under the ball of the foot, and how the foot is held on it. */
 const ANKLE: P = [-78, 105], TOE_DOWN = -12 * DEG;
 
@@ -98,6 +104,8 @@ export class Rider {
       const b = world.createDynamicBody({ position: { x: o.x + at[0] / ART, y: o.y + at[1] / ART }, angle, angularDamping: 0.6 });
       for (const shape of shapes) b.createFixture({ shape, density: 1, friction: 0.55, restitution: 0.08, filterCategoryBits: HIT.rider, filterMaskBits: HIT.ground | HIT.prop });
       setMass(b, MASS[name.split('_')[0]] * size ** 2.4);
+      // A neck is so light that the solver cannot hold a head still on it: the joints turn springy and the head nods. It gets the head's reluctance to turn.
+      if (name === 'neck') { const m = { mass: 0, center: { x: 0, y: 0 }, I: 0 }; b.getMassData(m as never); b.setMassData({ ...m, I: m.I + NECK_TURN * size ** 4.4 } as never); }
       return (this.body[name] = b);
     };
     const circle = (x: number, y: number, r: number) => new CircleShape({ x: x / ART, y: y / ART }, r / ART);
@@ -216,11 +224,12 @@ export class Rider {
     this.scuff(true); for (const j of this.joints) j.setMotorSpeed(0);
     for (const j of this.aloft ? this.hands : [this.seat, ...this.hands, ...this.feet]) this.world.destroyJoint(j);
     this.aloft = false; this.meetVehicle();
-    if (push) { // jumping clear: the rider goes up, the vehicle is pushed down just as hard
+    if (push) { // jumping clear: the rider goes up, the vehicle is pushed down
       const a = this.vehicle.chassis.getAngle(), { grip, feet } = this.place, inside = this.vehicle.spec.solid === 'all', up = push * (inside && grip ? 2.3 : grip || feet.kind !== 'deck' ? 1.8 : 1), back = (this.vehicle.spec.bail ?? (grip || feet.kind !== 'deck' ? 23 : 0)) * DEG; // up and back, to clear the saddle or the side
       const j = { x: -Math.sin(a + back) * up, y: Math.cos(a + back) * up };
+      const { chassis, spec } = this.vehicle, most = (RECOIL * spec.mass) / (1 + (spec.crew?.length ?? 0)); j.x = clamp(j.x, -most, most); // nobody can push hard sideways off something that light: it would be shot away
       this.body.torso.applyLinearImpulse(j, this.body.torso.getWorldCenter(), true);
-      this.vehicle.chassis.applyLinearImpulse({ x: -j.x, y: -j.y }, this.vehicle.chassis.getWorldCenter(), true);
+      chassis.applyLinearImpulse({ x: -j.x, y: Math.max(-most, -j.y) }, chassis.getWorldCenter(), true); // the ground takes the rest of the push down
     }
   }
 
@@ -230,7 +239,10 @@ export class Rider {
    */
   private hipHeight(hip: P, c: Controls, dt: number) {
     const { hop } = this.place;
-    let want = this.place.legs ? -this.vehicle.kicking * 95 : 0, rate = 1100; // a kicking leg has to reach the ground, so the hips come down for it
+    let want = 0, rate = 1100;
+    if (this.place.legs && this.vehicle.kicking) { // the hips come down only as far as a nearly straight leg needs to push off the ground
+      want = Math.min(0, this.above(footholds(this.stance)[0], hip[0], 0.96) - hip[1]) * this.vehicle.kicking;
+    }
     if (hop) {
       if (c.stance < -0.5) { want = hop.crouch * c.stance; this.crouch = Math.min(1, this.crouch + dt * 6); this.hopping = 0; }
       else if (this.crouch > 0.2) { this.hopping = HOP.push + HOP.tuck; this.crouch = 0; this.freely = !!hop.free && !(hop.ollie && c.lean < -0.3); }
@@ -238,15 +250,19 @@ export class Rider {
         this.hopping -= dt;
         // Jumping free: part company the moment the push is over, before the feet can drag the board up too.
         if (this.freely && this.hopping < HOP.push + HOP.tuck - 0.04 && (this.hopping <= HOP.tuck || !this.vehicle.wheels.some((w) => this.vehicle.onGround(w)))) { this.freely = false; this.leap(); return hip[1]; }
+        if (hop.grab) { if (this.hopping <= 0 || this.hopping > HOP.tuck) this.rest(); else for (const [, knee] of LEGS) { this.joints[knee].setMaxMotorTorque(70); this.joints[knee].setMotorSpeed(-6); } } // legs left quite straight would not fold to bring the wheel up
         if (this.hopping > HOP.tuck) { want = hop.extend; rate = HOP.speed; } else { want = -hop.crouch * 0.85; rate = 2000; }
       }
     }
     // Coming down, a standing rider reaches for the ground, to have the whole leg to fold.
     const { chassis, wheels } = this.vehicle;
-    if (this.place.legs && c.stance > -0.5 && chassis.getLinearVelocity().y < -1.4 && !wheels.some((w) => this.vehicle.onGround(w))) { want = REACH; rate = 2000; this.hopping = 0; }
+    if (this.place.legs && c.stance > -0.5 && chassis.getLinearVelocity().y < -1.4 && !wheels.some((w) => this.vehicle.onGround(w))) { want = Math.min(REACH, ...footholds(this.stance).map((f) => this.above(f, hip[0], BENT) - hip[1])); rate = 2000; this.hopping = 0; } // never quite straight: a straight leg is a prop, not a spring
     this.hipShift += clamp(want - this.hipShift, -rate * dt, rate * dt);
     return hip[1] + this.hipShift;
   }
+
+  /** How high the hips can be, at `x`, with a foot at `foot` and that leg stretched to `share` of its length. */
+  private above(foot: P, x: number, share: number) { return foot[1] + Math.sqrt(Math.max(0, (share * (this.plan.thigh + this.plan.shin)) ** 2 - (foot[0] - x) ** 2)); }
 
   /** Neck and head bend back or forward to keep the eyes on the way ahead: level on a slope, along the vehicle once it is far over. */
   private look() {
@@ -257,11 +273,21 @@ export class Rider {
 
   /** With nothing to hold, the arms are held out for balance: wider in the air. */
   private balance(c: Controls) {
+    if (this.place.hop?.grab && (this.crouch > 0 || this.hopping > 0)) return this.grab(this.place.hop.grab);
     const air = this.vehicle.wheels.some((w) => this.vehicle.onGround(w)) ? 0 : 1, wave = this.vehicle.kicking * Math.sin(this.vehicle.stroke * 2 * Math.PI) * 30;
     const want = [-150 + air * 45 + wave + c.lean * 15, -215 - air * 40 + wave + c.lean * 15];
     ARMS.forEach(([shoulder, elbow], i) => {
       for (const [index, angle] of [[shoulder, want[i]], [elbow, 38]] as const) { const j = this.joints[index]; j.setMaxMotorTorque(index === shoulder ? 45 : 20); j.setMotorSpeed(clamp((angle * DEG - j.getJointAngle()) * 12, -12, 12)); }
     });
+  }
+
+  /** Both hands go down to the seat, to pull it up along with the feet. */
+  private grab(at: P) {
+    const { torso } = this.body, p = this.vehicle.chassis.getWorldPoint({ x: at[0] / ART, y: at[1] / ART }), q = torso.getLocalPoint(p), arm = reachFor(this.plan.shoulder, [q.x * ART, q.y * ART], this.plan.uarm, this.plan.farm, -1);
+    for (const [shoulder, elbow] of ARMS) for (const [i, want, torque] of [[shoulder, arm.upper, 45], [elbow, arm.lower - arm.upper, 25]]) {
+      const j = this.joints[i], [lo, hi] = [j.getLowerLimit(), j.getUpperLimit()], to = [want, want - 2 * Math.PI, want + 2 * Math.PI].find((a) => a >= lo && a <= hi) ?? clamp(want, lo, hi);
+      j.setMaxMotorTorque(torque); j.setMotorSpeed(clamp((to - j.getJointAngle()) * 16, -14, 14));
+    }
   }
 
   /** The kicking leg is placed by the stroke, so it ignores the ground until the rider comes off. */

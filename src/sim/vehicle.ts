@@ -18,6 +18,9 @@ export function springJoint(j: WheelJoint, stiffness: number, damping: number) {
   j.setSpringFrequencyHz(omega / (2 * Math.PI)); j.setSpringDampingRatio(damping / (2 * mass * omega));
 }
 
+/** How much faster than the vehicle a powered wheel can spin in the air, m/s. */
+const SPIN = 4;
+
 export class Vehicle {
   readonly chassis: Body;
   readonly wheels: Wheel[];
@@ -45,9 +48,11 @@ export class Vehicle {
   effort = 0;
 
   /** Everything riding along, vehicle included: where its middle is and how it moves. Set by the game. */
-  load: () => { x: number; y: number; vx: number; vy: number; mass: number } = () => { const p = this.chassis.getWorldCenter(), v = this.chassis.getLinearVelocity(); return { x: p.x, y: p.y, vx: v.x, vy: v.y, mass: this.spec.mass }; };
+  load: () => { x: number; y: number; vx: number; vy: number; mass: number; /** How fast the whole of it turns, radians a second. */ spin: number } = () => { const p = this.chassis.getWorldCenter(), v = this.chassis.getLinearVelocity(); return { x: p.x, y: p.y, vx: v.x, vy: v.y, mass: this.spec.mass, spin: this.chassis.getAngularVelocity() }; };
   /** Nobody is touching it: the rider has jumped off and means to land on it again. */
   empty = false;
+  /** The rider has come off for good: it only rolls and falls from here. */
+  loose = false;
   /** Past the finish: engines off. */
   parked = false;
   /** Someone holds it upright at the start until the player does something. */
@@ -146,7 +151,9 @@ export class Vehicle {
         const wheel = Math.max(0, -w.joint.getJointSpeed()) / pedals.gear, caught = pedals.fixed || this.legs >= Math.min(wheel, fastest) - 0.3, room = clamp((fastest - wheel) / 3, 0, 1);
         this.legs = c.throttle > 0 ? Math.min(this.legs + (12 + 38 * c.throttle) * dt, fastest * (0.5 + c.throttle / 2), Math.max(wheel, wheel < fastest ? wheel + 0.2 : fastest)) : Math.max(0, this.legs - 30 * dt);
         if (c.throttle > 0) { this.effort = c.throttle * 0.6; if (caught && room) { speed = -fastest * pedals.gear; torque = c.throttle * room * (1 + 0.35 * Math.max(0, c.stance)) * Math.min(engine.torque, engine.power / Math.max(spin, 1)); this.effort = c.throttle; } }
-      } else if (c.throttle > 0 && w.spec.drive) { speed = -engine.topSpeed / r; torque = c.throttle * Math.min(engine.torque, engine.power / Math.max(spin, 1)); this.effort = c.throttle; }
+      } else if (c.throttle > 0 && w.spec.drive) { speed = -(this.onGround(w) ? engine.topSpeed : Math.min(engine.topSpeed, Math.max(0, this.speed) + SPIN)) / r; torque = c.throttle * Math.min(engine.torque, engine.power / Math.max(spin, 1)); this.effort = c.throttle; }
+      // Nobody at the controls: the motor dies and takes the extra spin out of the wheel, or it would shoot off on landing.
+      if (this.loose && !this.onGround(w) && spin * r > Math.abs(this.speed) + 0.5) { speed = -this.speed / r; torque = Math.max(brake, engine.torque) * 0.5; }
       w.joint.setMotorSpeed(speed); w.joint.setMaxMotorTorque(torque);
     }
     this.kick(c, dt);
@@ -156,11 +163,12 @@ export class Vehicle {
       const a = this.chassis.getAngle() + this.aim, f = this.ready && !this.parked ? force * clamp((engine.topSpeed - this.speed * Math.cos(this.aim)) / 2, 0, 1) : 0;
       this.chassis.applyForce({ x: Math.cos(a) * f, y: Math.sin(a) * f }, this.chassis.getWorldPoint(m(at)), true); this.effort = f ? 1 : 0;
     }
-    if (this.empty) return;
+    if (this.empty || this.loose) return; // no legs to balance it
     if (engine.unicycle) this.stayUp(c);
     if (engine.pogo) this.bounce(c, dt);
     // The rider's shift of weight is simulated for real; this extra twist is what makes the pitch controllable in the air. Nothing else ever turns a vehicle.
-    if (c.lean) this.chassis.applyTorque(-c.lean * leanTorque, true);
+    if (c.lean) this.chassis.applyTorque(-c.lean * leanTorque * (1 + (this.spec.rein ?? 0) * Math.max(0, -Math.sign(c.lean) * this.load().vx)), true);
+    if (this.spec.sway && this.ready) this.chassis.applyTorque(-this.load().spin * this.spec.sway * (engine.pogo || this.wheels.some((w) => this.onGround(w)) ? 1 : 0.3), true); // arms out: tips slower, but never back up. A pogo stick is mostly steered in the air, the rest should still turn there
     const drive = this.wheels.find((w) => w.spec.drive); if (braking > 0) this.legs = 0;
     if (pedals && drive) { if (pedals.fixed) this.crank = drive.body.getAngle() - this.chassis.getAngle(); else this.crank -= this.legs * dt; }
   }
