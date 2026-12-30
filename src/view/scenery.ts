@@ -11,6 +11,8 @@ interface Splinter { x: number; y: number; vx: number; vy: number; a: number; sp
 export class Scenery {
   private dust: Puff[] = [];
   private splinters: Splinter[] = [];
+  /** How far each gate has been lifted, 0 to 1. */
+  private lifted = new WeakMap<Prop, number>();
   private dressed: { spec: LevelSpec; things: Standing[] } | null = null;
   constructor(private c: CanvasRenderingContext2D) {}
 
@@ -37,7 +39,7 @@ export class Scenery {
     if (seen(g.level.finish)) this.finish(g.level.finish, g.level.heightAt(g.level.finish));
     this.ground(g, left, right, cam.y - h / cam.zoom, s.ground, place);
     for (const r of g.level.routes) if (r.top[0].x < right && r.top[r.top.length - 1].x > left) this.route(g, r, place.route);
-    for (const p of g.level.props) if (p.body.isActive() && seen(p.body.getPosition().x)) this.prop(g, p, place);
+    for (const p of g.level.props) if ((p.body.isActive() || p.kind === 'gate') && seen(p.body.getPosition().x)) { if (!this.trick(g, p, place, dt)) this.prop(g, p, place); } else if (p.kind === 'rail' && p.home.x - p.w / 2 < right && p.home.x + p.w / 2 > left) this.trick(g, p, place, dt);
     this.splinters = this.splinters.filter((p) => (p.age += dt) < 1.6);
     for (const p of this.splinters) {
       p.vy -= 9.8 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.spin * dt;
@@ -109,6 +111,30 @@ export class Scenery {
     deck(); c.strokeStyle = INK; c.lineWidth = DECK + 0.04; c.stroke(); deck(); c.strokeStyle = look.deck; c.lineWidth = DECK - 0.04; c.stroke();
     c.setLineDash([0.04, 0.6]); deck(); c.strokeStyle = '#00000055'; c.stroke(); c.setLineDash([]);
     c.translate(0, DECK / 2 - 0.045); deck(); c.strokeStyle = '#f6c945'; c.lineWidth = 0.05; c.stroke(); c.restore();
+  }
+
+  /** Railings, and what sends people back: barriers, plates, gates and hatches. False for anything else. */
+  private trick(g: Game, p: Prop, place: Place, dt: number): boolean {
+    const { c } = this, { kind, w, h, home } = p, pen = new Pen(c), at = p.body.getPosition(), foot = home.y - h / 2;
+    const striped = (x: number, y: number, wide: number, high: number, a: string, b: string) => { const n = Math.max(3, Math.round(high / 0.24)); for (let i = 0; i < n; i++) pen.fill(x - wide / 2, y + (i * high) / n, wide, high / n + 0.005, i % 2 ? b : a); c.lineWidth = 0.035; c.strokeStyle = INK; c.strokeRect(x - wide / 2, y, wide, high); };
+    if (kind === 'rail') {
+      const n = Math.max(1, Math.round(w / 1.6)), dx = Math.cos(home.a) * (w / 2 - 0.06), dy = Math.sin(home.a) * (w / 2 - 0.06);
+      for (let i = 0; i <= n; i++) { const k = (i / n) * 2 - 1, x = home.x + dx * k, y = home.y + dy * k, down = g.level.under(x, y); pen.rod(0.03, '#8e959c', x, y, x, down); pen.box(x - 0.07, down - 0.01, 0.14, 0.035, '#6b6a68'); }
+      pen.rod(0.045, w > 1.5 ? '#f2c230' : '#e8594f', home.x - dx, home.y - dy, home.x + dx, home.y + dy); return true;
+    }
+    if (kind === 'stop') { pen.box(home.x - w / 2 - 0.12, foot, w + 0.24, 0.14, '#6b6a68'); striped(home.x, foot + 0.1, w, h - 0.1, '#d6423f', '#f6ead0'); return true; }
+    if (kind === 'plate') { const lit = g.level.live(p) && !p.open; pen.box(home.x - w / 2 - 0.08, foot - 0.05, w + 0.16, 0.08, '#4a4d55'); pen.box(home.x - w / 2, foot, w, p.open ? 0.04 : 0.09, p.open ? '#4fae6a' : lit ? '#f6c945' : '#8b8d92');
+      if (lit) { const y = foot + 1.15 + Math.sin(g.level.time * 4) * 0.07; if (p.up) pen.poly('#f6c945', home.x, y + 0.2, home.x + 0.2, y - 0.06, home.x + 0.07, y - 0.06, home.x + 0.07, y - 0.25, home.x - 0.07, y - 0.25, home.x - 0.07, y - 0.06, home.x - 0.2, y - 0.06); else pen.poly('#f6c945', home.x, y - 0.22, home.x + 0.2, y + 0.04, home.x + 0.07, y + 0.04, home.x + 0.07, y + 0.23, home.x - 0.07, y + 0.23, home.x - 0.07, y + 0.04, home.x - 0.2, y + 0.04); }
+      return true; }
+    if (kind === 'gate') {
+      const was = this.lifted.get(p) ?? 0, up = p.open ? Math.min(1, was + dt * 2.5) : Math.max(0, was - dt * 5), top = foot + h * 2 + 0.25; this.lifted.set(p, up);
+      pen.box(home.x - 0.19, foot, 0.1, top - foot, '#5d646e'); pen.box(home.x + 0.09, foot, 0.1, top - foot, '#5d646e'); striped(home.x, foot + up * (h + 0.1), w, h, p.flip ? '#7a4fb0' : '#d6423f', '#f6ead0'); pen.box(home.x - 0.3, top, 0.6, 0.14, '#4a4d55');
+      pen.disc(home.x, top + (p.flip ? 0.5 : 0.28), p.flip ? 0.36 : 0.14, p.open ? '#4fae6a' : p.flip ? '#f6ead0' : '#d6423f');
+      if (p.flip) { const y = top + 0.5; c.lineWidth = 0.07; c.strokeStyle = INK; c.beginPath(); c.arc(home.x, y, 0.2, -0.6, 4.1); c.stroke(); const a = 4.1, x = home.x + Math.cos(a) * 0.2, q = y + Math.sin(a) * 0.2; new Pen(c, 0).poly(INK, x + 0.17, q - 0.05, x - 0.02, q + 0.13, x - 0.05, q - 0.12); } // round and round: turn a somersault
+      return true;
+    }
+    if (kind !== 'hatch') return false;
+    c.save(); c.translate(at.x, at.y); c.rotate(p.body.getAngle()); pen.box(-w / 2, -h / 2, w, h, place.route.deck); for (let x = -w / 2 + 0.3; x < w / 2; x += 0.45) pen.fill(x, -h / 2 + 0.02, 0.2, h - 0.04, x % 0.9 < 0.45 ? '#00000030' : '#f6c94566'); pen.fill(-w / 2, h / 2 - 0.05, w, 0.05, '#f6c945'); pen.disc(w / 2 - 0.06, 0, 0.08, '#6b6a68'); c.restore(); return true;
   }
 
   private prop(g: Game, { kind, body, w, h, home }: Prop, place: Place) {

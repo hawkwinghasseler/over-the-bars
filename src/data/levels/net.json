@@ -1,0 +1,11 @@
+{
+  "name": "No Safety Net", "blurb": "There is a net. It is on the other side of the hole.",
+  "place": "circus", "sky": ["#f3b58c", "#8d4a72"], "hills": ["#8a4c78", "#683a63"], "ground": ["#4b2c3e", "#d29a4a"],
+  "pieces": [["flat", 10], ["bumps", 4, 4.4, 0.3], ["flat", 5], ["bridge", 10, 10], ["flat", 6], ["checkpoint"],
+    ["flat", 5], ["steps", 2, 4, 0.1], ["flat", 5], ["plate", 2], ["grade", 4.4, 0.4], ["plate", 1], ["grade", 2.4, 0.21818181818181817], ["gate", 1.9], ["flat", 6], ["checkpoint"],
+    ["flat", 5], ["hill", 8, 0.6], ["flat", 5], ["log", 0.07], ["flat", 6], ["checkpoint"],
+    ["flat", 5], ["seesaw", 8], ["flat", 4], ["bridge", 12, 12], ["flat", 6], ["checkpoint"],
+    ["flat", 5], ["bumps", 3, 4, 0.35], ["flat", 4], ["steps", 3, 4, 0.1], ["flat", 6], ["checkpoint"],
+    ["flat", 5], ["hill", 9, 0.7], ["flat", 5], ["seesaw", 7], ["flat", 8], ["checkpoint"],
+    ["flat", 5], ["bridge", 12, 12], ["flat", 10], ["finish"]]
+}

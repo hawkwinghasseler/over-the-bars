@@ -11,8 +11,8 @@ import { type Camera, Scenery } from './view/scenery';
 
 const riders = ridersData as Record<string, RiderSpec>, vehicles = vehiclesData as unknown as Record<string, VehicleSpec>;
 const files = Object.fromEntries(Object.entries(import.meta.glob<LevelSpec>('./data/levels/*.json', { eager: true, import: 'default' })).map(([k, v]) => [k.replace(/.*\/|\.json/g, ''), v]));
-// Courses for anything first, then the one made for each vehicle, in the order of the vehicles.
-const made = [...new Set(Object.values(vehicles).map((v) => v.course).filter((id) => id !== undefined))], levels = Object.fromEntries([...Object.keys(files).filter((id) => !made.includes(id)), ...made].map((id) => [id, files[id]]));
+// Courses for anything first, then the one made for each vehicle, in the order of the vehicles, then the harder ones.
+const own = (which: 'course' | 'harder') => Object.values(vehicles).map((v) => v[which]).filter((id) => id !== undefined), made = [...own('course'), ...own('harder')], levels = Object.fromEntries([...Object.keys(files).filter((id) => !made.includes(id)), ...made].map((id) => [id, files[id]]));
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const scene = $<HTMLCanvasElement>('scene'), front = $<HTMLCanvasElement>('figures'), menu = $<HTMLFormElement>('menu'), note = $('note');
 const gl = front.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true });
@@ -41,9 +41,9 @@ function options(box: string, name: keyof typeof choice, all: Record<string, { n
 }
 options('vehicles', 'vehicle', vehicles);
 const pick = $<HTMLSelectElement>('rider'), where = $<HTMLSelectElement>('level');
-for (const [label, ids] of [['For anything', Object.keys(levels).filter((id) => !made.includes(id))], ['Made for one vehicle', made]] as const) {
+for (const [label, ids] of [['For anything', Object.keys(levels).filter((id) => !made.includes(id))], ['Made for one vehicle', own('course')], ['Harder, made for one vehicle', own('harder')]] as const) {
   const group = document.createElement('optgroup'); group.label = label; where.append(group);
-  for (const id of ids) group.append(new Option(made.includes(id) ? `${levels[id].name} (${Object.values(vehicles).find((v) => v.course === id)!.name})` : levels[id].name, id));
+  for (const id of ids) group.append(new Option(made.includes(id) ? `${levels[id].name} (${Object.values(vehicles).find((v) => v.course === id || v.harder === id)!.name})` : levels[id].name, id));
 }
 /** The rider list for the chosen vehicle, its own rider first. */
 function about() {

@@ -1,0 +1,8 @@
+{
+  "name": "Having a Lovely Time", "blurb": "Weather fine. Pier closed. Reversing not our strong point.",
+  "place": "seaside", "sky": ["#fcc79a", "#7f9fcb"], "hills": ["#5e94b4", "#3f7598"], "ground": ["#a27a50", "#e2bf85"],
+  "pieces": [["flat", 14], ["bumps", 4, 6, 0.85], ["flat", 6], ["log", 0.2], ["flat", 6], ["grade", 18, 5], ["flat", 5], ["slope", 14, -4.4], ["flat", 4], ["kicker", 6, 1.2], ["pit", 4.6, 4], ["flat", 14], ["checkpoint"],
+    ["flat", 8], ["route", 0, 0, [["flat", 5.5], ["hatch", 7, 2.84]]], ["route", 12.5, 0, [["flat", 2.6], ["plate"], ["flat", 1], ["quarter", 5, 1.6], ["stop", 1.6], ["flat", 0.4]]], ["grade", 0.1, -2.4], ["grade", 0.9, 0], ["plate", "up"], ["grade", 4.5, -0.45], ["grade", 18, -0.6], ["flat", 8], ["sign", 1.75], ["flat", 10], ["checkpoint"],
+    ["flat", 8], ["plate", 2], ["grade", 9, 1.8], ["plate", 1], ["grade", 3.4, 0.68], ["gate", 1.9], ["flat", 6], ["rotten", 11, 11], ["flat", 8], ["slope", 12, -3.4], ["flat", 4], ["kicker", 6, 1.2], ["route", 4.6, 0, [["flat", 10], ["grade", 12, -1.4], ["kicker", 4, 0.6]]], ["grade", 4.6, -2.4], ["slope", 6, -0.7], ["flat", 8], ["slope", 12, -2], ["flat", 18], ["checkpoint"],
+    ["flat", 5], ["bridge", 16, 16], ["flat", 4], ["steps", 3, 5, 0.15], ["flat", 8], ["slope", 16, -5.6], ["flat", 4], ["kicker", 6, 1.5], ["pit", 5.4, 5], ["flat", 18], ["finish"]]
+}

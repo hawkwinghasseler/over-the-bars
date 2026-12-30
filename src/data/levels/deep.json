@@ -1,0 +1,8 @@
+{
+  "name": "The Deep End", "blurb": "No diving, no petting, no wheeled bathroom fittings.",
+  "place": "waterpark", "sky": ["#fbd5bd", "#6f9fcb"], "hills": ["#6fa3bb", "#46809f"], "ground": ["#355c7b", "#6fc0cf"],
+  "pieces": [["flat", 5], ["grade", 22, -5], ["hill", 7, 1.6], ["grade", 10, -2], ["flat", 3], ["crates", 4, 4, 0.4], ["flat", 4], ["grade", 16, -4.6], ["flat", 3], ["kicker", 5, 1], ["pit", 3.4, 4], ["grade", 12, -1.6], ["hill", 4, 1.1], ["flat", 7], ["checkpoint"],
+    ["grade", 18, -4.4], ["flat", 4], ["route", 0, 0, [["flat", 5], ["hatch", 7, 2.84]]], ["route", 12, 0, [["flat", 2.6], ["plate"], ["flat", 1], ["quarter", 6, 2.4], ["stop", 1.6], ["flat", 0.4]]], ["grade", 0.1, -2.4], ["grade", 0.9, 0], ["plate", "up"], ["grade", 4, -0.45], ["grade", 19, -1.2], ["grade", 12, -2], ["flat", 6], ["checkpoint"],
+    ["grade", 24, -6.4], ["flat", 3], ["kicker", 6, 1.4], ["route", 4.6, 0.3, [["flat", 8], ["grade", 10, -1], ["kicker", 4, 0.5]]], ["slope", 6, -3.2], ["flat", 12], ["barrels", 4, 0.25], ["flat", 12], ["grade", 14, -2.4], ["hill", 5, 1.3], ["flat", 7], ["checkpoint"],
+    ["grade", 20, -5], ["rotten", 9, 9], ["grade", 8, -1.2], ["hill", 7, 1.6], ["grade", 12, -3.4], ["flat", 3], ["kicker", 6, 1.3], ["pit", 4, 4], ["grade", 14, -1.4], ["crates", 4, 5, 0.4], ["grade", 14, -3.6], ["hill", 4, 1.2], ["flat", 9], ["finish"]]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Late Fees", "blurb": "The shop shuts at nine and the tape is due back rewound.",
+  "place": "mall", "sky": ["#f2a0b9", "#4b4c95"], "hills": ["#6d5296", "#4f3d7c"], "ground": ["#322d4c", "#45a9a8"],
+  "pieces": [["flat", 18], ["steps", 2, 8, 0.12], ["flat", 6], ["log", 0.09], ["flat", 12], ["checkpoint"],
+    ["flat", 16], ["rail", 7, 0.25, -1.5], ["flat", 0.6], ["grade", 6.4, -1.4], ["flat", 12], ["log", 0.1], ["flat", 12], ["checkpoint"],
+    ["flat", 10], ["plate", 2], ["grade", 7, 0.9], ["plate", 1], ["grade", 2.4, 0.3085714285714286], ["gate", 1.9], ["flat", 5], ["slope", 9, -2], ["flat", 7], ["kicker", 4, 0.6], ["pit", 2.2, 3], ["flat", 14], ["checkpoint"],
+    ["flat", 6], ["slope", 10, -2.4], ["flat", 12], ["rail", 7, 0.25, -1.2], ["flat", 1], ["grade", 0.05, -3.5], ["flat", 4.9], ["grade", 0.05, 2.4], ["flat", 14], ["checkpoint"],
+    ["flat", 6], ["slope", 10, -3], ["flat", 5], ["kicker", 4, 0.6], ["route", 3, 0, [["flat", 10], ["log", 0.08], ["flat", 10], ["kicker", 3, 0.35]]], ["grade", 3, -2.2], ["slope", 5, -0.6], ["flat", 24], ["crates", 2, 2, 0.35], ["flat", 12], ["checkpoint"],
+    ["flat", 5], ["slope", 10, -2.8], ["flat", 5], ["kicker", 4, 0.7], ["pit", 2.6, 3], ["flat", 12], ["steps", 1, 8, 0.12], ["flat", 3], ["pit", 0.6, 2], ["flat", 12], ["finish"]]
+}

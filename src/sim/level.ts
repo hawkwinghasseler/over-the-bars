@@ -1,5 +1,6 @@
 import { type Body, BoxShape, ChainShape, CircleShape, PolygonShape, RevoluteJoint, type World } from 'planck';
 import { HIT } from './types';
+import { clamp } from './units';
 import { setMass } from './vehicle';
 
 /**
@@ -7,23 +8,28 @@ import { setMass } from './vehicle';
  * Ground: flat, slope, hill, kicker (a ramp that ends in a drop), pit, steps, bumps.
  * On the ground at the current spot: crates, barrels (loose, they roll), seesaw, log, hurdle (a loose bar at this height: jump it or knock it off), sign (hangs down to this height: duck), checkpoint, finish.
  * Across a pit of their own: bridge, rotten (planks that drop soon after they are touched), ferry (length, platform width, seconds there and back).
+ * rail (length, height, rise): a railing. Anything low rolls under it while its rider jumps over; boards can land on it and slide along.
+ * To send people back a little: stop (a barrier this high), plate (step on it to open the gates of its stretch and let the hatch down. With numbers they count in that order only, and the last one opens things; an "up" plate lifts the hatch again), gate (a barrier that opens; "flip" opens it for a somersault instead), hatch (a floor this long, hinged at its far end, that swings down this far to make a ramp going back). A hatch, like a route, does not move the current spot on.
  * route: a second way, raised on posts. It starts so far ahead and so high above here, and is laid from ground pieces of its own; the ground carries on underneath.
  */
 export type Piece =
-  | ['flat', number] | ['slope', number, number] | ['grade', number, number] | ['hill', number, number] | ['kicker', number, number]
+  | ['flat', number] | ['slope', number, number] | ['grade', number, number] | ['hill', number, number] | ['kicker', number, number] | ['quarter', number, number]
   | ['pit', number, number] | ['steps', number, number, number] | ['bumps', number, number, number]
   | ['crates', number, number, number] | ['seesaw', number] | ['bridge', number, number] | ['log', number] | ['hurdle', number]
   | ['barrels', number, number] | ['sign', number] | ['rotten', number, number] | ['ferry', number, number, number]
+  | ['rail', number, number, number] | ['stop', number] | ['plate'] | ['plate', number | 'up'] | ['gate', number] | ['gate', number, 'flip'] | ['hatch', number, number]
   | ['route', number, number, Piece[]] | ['checkpoint'] | ['finish'];
 export interface LevelSpec { name: string; blurb: string; /** What it looks like: a name from src/view/places.ts or venues.ts. */ place?: string; sky: [string, string]; hills: [string, string]; ground: [string, string]; pieces: Piece[] }
 
 /** `used`: someone has been on it since the last start. */
 export interface Route { top: { x: number; y: number }[]; body: Body; used: boolean }
 /** `since`: seconds since a rotten plank was first touched. */
-export interface Prop { since?: number; kind: 'barrel' | 'sign' | 'rotten' | 'ferry' | 'bar' | 'crate' | 'plank' | 'ramp' | 'log' | 'pivot'; body: Body; w: number; h: number; home: { x: number; y: number; a: number } }
+export interface Prop { since?: number; /** A plate that has been stepped on, a gate that is out of the way, or a hatch let down. */ open?: boolean; /** A plate that lifts the hatch. */ up?: boolean; /** A plate's place in the order. */ turn?: number; /** How far a hatch swings, radians. */ drop?: number; /** Opens for a somersault. */ flip?: boolean; kind: 'rail' | 'stop' | 'plate' | 'gate' | 'hatch' | 'barrel' | 'sign' | 'rotten' | 'ferry' | 'bar' | 'crate' | 'plank' | 'ramp' | 'log' | 'pivot'; body: Body; w: number; h: number; home: { x: number; y: number; a: number } }
 export const START = 6;
 /** How thick a raised route is, and how long a rotten plank holds. */
 export const DECK = 0.16, ROTTEN = 0.3;
+/** How fast a hatch swings, radians a second. */
+const SWING = 0.7;
 const near = (points: { x: number; y: number }[], x: number, below: number) => {
   let best = -Infinity, lo = 0, hi = points.length - 1;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (points[mid].x < x) lo = mid + 1; else hi = mid; } // the first point at or past x
@@ -42,7 +48,7 @@ export class Level {
   readonly props: Prop[] = [];
   readonly routes: Route[] = [];
   readonly ferries: { prop: Prop; from: number; to: number; period: number }[] = [];
-  private time = 0;
+  time = 0;
   finish = Infinity;
   readonly bottom: number;
   readonly ground: Body;
@@ -70,6 +76,7 @@ export class Level {
         case 'slope': curve(p[1], (t) => p[2] * t * t * (3 - 2 * t)); break;
         case 'hill': curve(p[1], (t) => p[2] * Math.sin(Math.PI * t) ** 2); break;
         case 'kicker': curve(p[1], (t) => p[2] * t * t); to(x + 0.05, y - p[2]); break;
+        case 'quarter': curve(p[1], (t) => p[2] * (p[2] < 0 ? 1 - (1 - t) ** 2 : t * t)); break;
         case 'pit': to(x + 0.1, y - p[2]); to(x + p[1] - 0.2, y); to(x + 0.1, y + p[2]); break;
         case 'steps': for (let i = 0; i < p[1]; i++) { to(x + 0.02, y + p[3]); to(x + p[2], y); } break;
         case 'bumps': for (let i = 0; i < p[1]; i++) curve(p[2], (t) => p[3] * Math.sin(Math.PI * t) ** 2); break;
@@ -81,6 +88,11 @@ export class Level {
         case 'route': later.push(() => this.route(p[3], at.x + p[1], at.y + p[2])); break;
         case 'log': later.push(() => this.add('log', at.x, at.y + p[1] * 0.4, p[1] * 2, p[1] * 2, 0)); break;
         case 'hurdle': later.push(() => { const b = this.add('bar', at.x, at.y + p[1], 0.07, 0.07, 300); b.setGravityScale(0); b.setAwake(false); }); break;
+        case 'rail': later.push(() => this.rail(at.x, at.y + p[2], p[1], p[3])); break;
+        case 'stop': later.push(() => this.add('stop', at.x, at.y + p[1] / 2, 0.24, p[1], 0)); break;
+        case 'gate': later.push(() => { this.add('gate', at.x, at.y + p[1] / 2, 0.2, p[1], 0); this.last.flip = p[2] === 'flip'; }); break;
+        case 'hatch': later.push(() => { this.add('hatch', at.x + p[1] / 2, at.y - DECK / 2, p[1], DECK, 0, true); this.last.drop = Math.asin(p[2] / p[1]); }); break;
+        case 'plate': later.push(() => { this.add('plate', at.x, at.y + 0.05, 0.7, 0.1, 0); this.last.up = p[1] === 'up'; this.last.turn = typeof p[1] === 'number' ? p[1] : 1; }); break;
         case 'seesaw': later.push(() => this.seesaw(at.x + p[1] / 2, at.y, p[1])); to(x + p[1], y); break;
         case 'bridge': later.push(() => this.bridge(at.x, at.y, p[1], p[2])); hole(p[1]); break;
         case 'checkpoint': this.checkpoints.push(x); break;
@@ -101,6 +113,11 @@ export class Level {
     this.time += dt;
     for (const { prop, from, to, period } of this.ferries) { const x = (from + to) / 2 - ((to - from) / 2) * Math.cos((this.time * 2 * Math.PI) / period); prop.body.setLinearVelocity({ x: (x - prop.body.getPosition().x) / dt, y: 0 }); }
     const touched = (b: Body) => { for (let c = b.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && c.other?.isDynamic()) return true; return false; };
+    for (const p of this.props) if (p.kind === 'plate' && !p.open && this.live(p) && touched(p.body)) { p.open = true; if (p.up) this.nearby(p.home.x, (q) => { if (q.kind === 'hatch') q.open = false; }); else { let left = 0; this.nearby(p.home.x, (q) => { if (q.kind === 'plate' && !q.up && !q.open) left++; }); if (!left) this.unlock(p.home.x, false); } }
+    for (const p of this.props) if (p.kind === 'hatch') { // swings on its far end
+      const to = p.open ? p.drop! : 0, was = p.body.getAngle(), a = was + clamp(to - was, -SWING * dt, SWING * dt), x = p.home.x + p.w / 2, at = p.body.getPosition();
+      p.body.setLinearVelocity({ x: (x - (Math.cos(a) * p.w) / 2 - at.x) / dt, y: (p.home.y - (Math.sin(a) * p.w) / 2 - at.y) / dt }); p.body.setAngularVelocity((a - was) / dt);
+    }
     for (const p of this.props) if (p.kind === 'rotten' && !p.body.isDynamic()) { if (p.since !== undefined) p.since += dt; else if (touched(p.body)) p.since = 0; if (p.since! > ROTTEN) { p.body.setDynamic(); setMass(p.body, 12); } }
     for (const r of this.routes) for (let c = r.body.getContactList(); c && !r.used; c = c.next ?? null) r.used = c.contact.isTouching() && [c.contact.getFixtureA(), c.contact.getFixtureB()].some((f) => f.getFilterCategoryBits() === HIT.vehicle);
   }
@@ -110,21 +127,34 @@ export class Level {
   /** What someone at this height would come down on at x: ground or a raised route. */
   under(x: number, y: number) { return Math.max(near(this.points, x, Infinity), ...this.routes.map((r) => near(r.top, x, y))); }
 
+  /** Opens the gates and lets down the hatch between the checkpoints either side of x: those worked by a plate, or those that want a flip. */
+  unlock(x: number, flip: boolean) { this.nearby(x, (p) => { if ((p.kind === 'gate' || p.kind === 'hatch') && !!p.flip === flip) { p.open = true; if (p.kind === 'gate') p.body.setActive(false); } }); }
+  /** Whether it is this plate's turn: the others of its stretch with a lower number have been stepped on, or, for one that lifts a hatch, the hatch is down. */
+  live(plate: Prop) { let first = !plate.up; if (plate.up) this.nearby(plate.home.x, (p) => { if (p.kind === 'hatch' && p.open) first = true; }); else this.nearby(plate.home.x, (p) => { if (p.kind === 'plate' && !p.up && !p.open && p.turn! < plate.turn!) first = false; }); return first; }
+  private nearby(x: number, act: (p: Prop) => void) {
+    const from = Math.max(-Infinity, ...this.checkpoints.filter((c) => c <= x)), to = Math.min(this.finish, ...this.checkpoints.filter((c) => c > x));
+    for (const p of this.props) if (p.home.x >= from && p.home.x <= to) act(p);
+  }
+
   /** Takes a smashed crate out of play until the next attempt. */
   smash(crate: Prop) { crate.body.setActive(false); }
 
   /** Puts crates, planks and logs back where they started. */
   reset() {
     this.time = 0; for (const r of this.routes) r.used = false;
-    for (const p of this.props) { const { kind, body, home } = p; if (kind === 'rotten') { body.setStatic(); p.since = undefined; } body.setActive(true); body.setTransform(home, home.a); body.setLinearVelocity({ x: 0, y: 0 }); body.setAngularVelocity(0); body.setAwake(kind !== 'bar'); if (kind === 'bar') body.setGravityScale(0); }
+    for (const p of this.props) { const { kind, body, home } = p; p.open = false; if (kind === 'rotten') { body.setStatic(); p.since = undefined; } body.setActive(true); body.setTransform(home, home.a); body.setLinearVelocity({ x: 0, y: 0 }); body.setAngularVelocity(0); body.setAwake(kind !== 'bar'); if (kind === 'bar') body.setGravityScale(0); }
   }
 
   private add(kind: Prop['kind'], x: number, y: number, w: number, h: number, density: number, moving = false) {
     const body = moving ? this.world.createKinematicBody({ position: { x, y } }) : density ? this.world.createDynamicBody({ position: { x, y } }) : this.world.createBody({ position: { x, y } });
-    body.createFixture({ shape: kind === 'log' || kind === 'pivot' || kind === 'barrel' ? new CircleShape(w / 2) : kind === 'ramp' ? new PolygonShape(rampOutline(w, h)) : new BoxShape(w / 2, h / 2), density: 1, friction: 0.8, restitution: 0.05, filterCategoryBits: HIT.prop });
+    body.createFixture({ shape: kind === 'log' || kind === 'pivot' || kind === 'barrel' ? new CircleShape(w / 2) : kind === 'ramp' ? new PolygonShape(rampOutline(w, h)) : new BoxShape(w / 2, h / 2), density: 1, friction: kind === 'rail' ? 0.02 : 0.8, restitution: 0.05, isSensor: kind === 'plate', filterCategoryBits: kind === 'rail' ? HIT.rail : HIT.prop });
     if (density) setMass(body, density * w * h);
     this.props.push({ kind, body, w, h, home: { x, y, a: 0 } });
     return body;
+  }
+  private get last() { return this.props[this.props.length - 1]; }
+  private rail(x: number, y: number, len: number, rise: number) {
+    const a = Math.atan2(rise, len), body = this.add('rail', x + len / 2, y + rise / 2 - 0.03, Math.hypot(len, rise), 0.06, 0); this.last.home.a = a; body.setTransform(this.last.home, a);
   }
   private hinge(a: Body, b: Body, x: number, y: number, limit?: number) {
     this.world.createJoint(new RevoluteJoint({ enableLimit: limit !== undefined, lowerAngle: -(limit ?? 0), upperAngle: limit ?? 0, collideConnected: false }, a, b, { x, y }));

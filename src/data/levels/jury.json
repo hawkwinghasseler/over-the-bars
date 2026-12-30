@@ -1,0 +1,11 @@
+{
+  "name": "Hung Jury", "blurb": "Walls, islands and dead ends. Hold the brake to back up for a run at it.",
+  "place": "arena", "sky": ["#e58f6a", "#2f3560"], "hills": ["#544f7c", "#3a3a61"], "ground": ["#3b2f33", "#a35d38"],
+  "pieces": [["flat", 12], ["log", 0.22], ["flat", 8], ["steps", 3, 3.6, 0.26], ["flat", 1], ["grade", 0.2, -0.8], ["flat", 6], ["log", 0.3], ["flat", 6], ["quarter", 3, 1.6], ["flat", 3], ["grade", 0.3, -1.6], ["flat", 8], ["checkpoint"],
+    ["flat", 6], ["grade", 0.3, -1.9], ["flat", 5.5], ["quarter", 3.4, 2.6], ["flat", 3.5], ["grade", 1.2, -1.4], ["flat", 5], ["quarter", 3, 2.2], ["flat", 4], ["grade", 4, -3.4], ["flat", 9], ["checkpoint"],
+    ["flat", 9], ["kicker", 3, 0.7], ["route", 2.2, 0.3, [["flat", 3.4], ["kicker", 1.6, 0.35]]], ["route", 9.4, 1.25, [["flat", 3.8], ["kicker", 1.4, 0.3]]], ["route", 17, 0.3, [["flat", 3.6], ["kicker", 1.6, 0.35]]], ["grade", 0.1, -5], ["flat", 24], ["grade", 0.1, 5.3], ["flat", 12], ["checkpoint"],
+    ["flat", 8], ["route", 0, 0, [["flat", 4.5], ["hatch", 7, 2.84]]], ["route", 11.5, 0, [["flat", 2.6], ["plate"], ["flat", 1], ["quarter", 5, 2], ["stop", 1.6], ["flat", 0.4]]], ["grade", 0.1, -2.4], ["grade", 0.9, 0], ["plate", "up"], ["grade", 3.5, -0.45], ["grade", 18, -0.6], ["flat", 6], ["log", 0.28], ["flat", 10], ["checkpoint"],
+    ["flat", 5], ["slope", 12, -5], ["flat", 5], ["kicker", 6, 3], ["pit", 4, 5], ["slope", 12, -4.4], ["flat", 14], ["gate", 2.6, "flip"], ["flat", 10], ["checkpoint"],
+    ["flat", 9], ["grade", 7, 4.2], ["flat", 1.6], ["grade", 3, -2.4], ["flat", 2], ["log", 0.24], ["flat", 2.6], ["log", 0.24], ["flat", 2.6], ["log", 0.24], ["flat", 6], ["grade", 5, 3], ["flat", 2], ["grade", 0.3, -2.2], ["flat", 9], ["checkpoint"],
+    ["flat", 4], ["slope", 14, -6], ["flat", 4], ["kicker", 6, 3], ["route", 4, 1.8, [["flat", 9], ["log", 0.18], ["flat", 8], ["kicker", 5, 1.8]]], ["grade", 0.1, -3], ["flat", 31.4], ["grade", 2.5, 2.4], ["flat", 4], ["crates", 3, 4, 0.4], ["flat", 24], ["finish"]]
+}

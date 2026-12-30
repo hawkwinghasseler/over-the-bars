@@ -1,0 +1,11 @@
+{
+  "name": "Board to Tears", "blurb": "Fences to clear, rails to grind, and one very long look over the edge.",
+  "place": "skatepark", "sky": ["#f6b48f", "#6a6fa8"], "hills": ["#8a84ad", "#655f8c"], "ground": ["#4b4d5e", "#b3aeb8"],
+  "pieces": [["flat", 24], ["rail", 0.6, 0.38, 0], ["flat", 18], ["rail", 0.6, 0.42, 0], ["flat", 12], ["checkpoint"],
+    ["flat", 16], ["rail", 7, 0.28, -1.5], ["flat", 0.6], ["grade", 6.4, -1.4], ["flat", 16], ["rail", 9, 0.28, -2], ["flat", 0.6], ["grade", 8.4, -1.9], ["flat", 14], ["checkpoint"],
+    ["flat", 10], ["quarter", 3, -1.4], ["flat", 18], ["checkpoint"],
+    ["flat", 12], ["plate", 2], ["grade", 7, 0.8], ["plate", 1], ["grade", 2.4, 0.2742857142857143], ["gate", 1.9], ["flat", 3], ["slope", 12, -2], ["flat", 14], ["checkpoint"],
+    ["flat", 18], ["rail", 7, 0.28, -1.2], ["flat", 1], ["grade", 0.05, -3.5], ["flat", 4.9], ["grade", 0.05, 2.4], ["flat", 14], ["checkpoint"],
+    ["flat", 10], ["quarter", 5, -2.4], ["flat", 24], ["kicker", 4, 0.45], ["pit", 1.4, 3], ["flat", 14], ["checkpoint"],
+    ["flat", 10], ["quarter", 4, -1.8], ["flat", 24], ["rail", 0.6, 0.4, 0], ["flat", 16], ["finish"]]
+}

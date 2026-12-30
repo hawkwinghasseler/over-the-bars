@@ -1,0 +1,8 @@
+{
+  "name": "Hostile Takeover", "blurb": "The board meeting is on the ground floor and so, shortly, are you.",
+  "place": "office", "sky": ["#d8d3e2", "#a9aec6"], "hills": ["#a5a9bd", "#8f93aa"], "ground": ["#434a5a", "#7a7fa8"],
+  "pieces": [["flat", 5], ["grade", 18, -3], ["flat", 4], ["log", 0.07], ["flat", 4], ["grade", 12, -2], ["flat", 3], ["kicker", 4, 0.7], ["pit", 2, 3], ["grade", 14, -1.6], ["crates", 2, 3, 0.35], ["grade", 10, -1], ["flat", 4], ["checkpoint"],
+    ["grade", 14, -2.4], ["flat", 3], ["plate", 2], ["grade", 6, 0.7], ["plate", 1], ["grade", 2.4, 0.27999999999999997], ["gate", 1.9], ["flat", 3], ["grade", 14, -2], ["steps", 1, 4, 0.1], ["grade", 12, -1.4], ["flat", 4], ["checkpoint"],
+    ["grade", 18, -3.8], ["flat", 3], ["kicker", 5, 0.9], ["pit", 3, 3], ["grade", 14, -1.8], ["log", 0.07], ["grade", 10, -1.2], ["hill", 6, 0.8], ["grade", 8, -1], ["flat", 4], ["checkpoint"],
+    ["grade", 18, -3.6], ["flat", 3], ["kicker", 5, 0.8], ["route", 2.7, 0, [["flat", 5], ["grade", 8, -0.8], ["kicker", 3, 0.3]]], ["grade", 2.7, -2.2], ["slope", 5, -0.6], ["grade", 18, -1.8], ["crates", 2, 2, 0.35], ["grade", 12, -1.4], ["flat", 3], ["log", 0.045], ["grade", 8, -0.8], ["flat", 8], ["finish"]]
+}

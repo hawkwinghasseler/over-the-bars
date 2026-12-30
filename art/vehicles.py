@@ -81,13 +81,13 @@ def motorbike():
 def small_wheel(name,R,colour,hub):
     def fn(im,c):dot(im,c,R,INK);dot(im,c,R-6,colour);dot(im,c,hub+5,INK);dot(im,c,hub,MET);dot(im,c,5,INK,(hub*.45,0));dot(im,c,5,INK,(-hub*.45,0))
     sz=2*R+10;im,al=disc(sz,fn);save(name,im,al,(-sz/2,-sz/2),0)
-def deck(L,wood,tail,thick=14):
-    top=[(-L-tail,52),(-L-tail*.5,24),(-L,2),(-L*.5,-3),(0,-5),(L*.5,-3),(L,2),(L+tail*.5,24),(L+tail,52)]
+def deck(L,wood,tail,thick=14,rise=52):
+    top=[(-L-tail,rise),(-L-tail*.5,rise*.46),(-L,2),(-L*.5,-3),(0,-5),(L*.5,-3),(L,2),(L+tail*.5,rise*.46),(L+tail,rise)]
     ia=stroke(new(),spline([(x,y-thick/2) for x,y in top],False),thick+4,wood);a=ia[1]
     return over(ia[0],(44,42,42),line([b(*q) for q in spline([(x,y+1) for x,y in top],False)],6,BW,BH)*a),a      # grip tape
 def truck(ia,x,y):ia=blob(ia,[(x-46,-12),(x+46,-12),(x+22,-40),(x-22,-40)],MET,False);return stroke(ia,[(x,-34),(x,y)],20,MET)
 def skateboard():
-    ia=truck(truck(new(),-215,-75),215,-75);d=deck(265,(70,120,214),85);put('frame',(over(ia[0],d[0],d[1]),np.maximum(ia[1],d[1])));small_wheel('wheel',45,(206,232,240),17)
+    ia=truck(truck(new(),-215,-75),215,-75);d=deck(265,(70,120,214),110,rise=34);put('frame',(over(ia[0],d[0],d[1]),np.maximum(ia[1],d[1])));small_wheel('wheel',45,(206,232,240),17)
 def longboard():
     ia=truck(truck(new(),-285,-85),285,-85);ia=blob(ia,[(-180,-10),(-160,-58),(160,-58),(180,-10)],(66,62,60),False);ia=mark(ia,[(96,-30),(140,-30),(140,-40),(96,-40)],(120,220,90),False)
     d=deck(350,(150,120,40),44,16);put('frame',(over(ia[0],d[0],d[1]),np.maximum(ia[1],d[1])));small_wheel('wheel',62,(80,170,240),26)
