@@ -137,8 +137,8 @@
     "does": { "power": "pedal forward", "brake": "pedal back", "lean": "lean", "up": "stand", "down": "crouch and hold the seat, let go to hop" },
     "mass": 8, "hull": [[[-20, 60], [-20, 460], [10, 460], [10, 60]], [[-130, 460], [-130, 505], [100, 505], [100, 460]]],
     "wheels": [{ "bone": "wheel_f", "at": [0, 0], "radius": 250, "mass": 4, "grip": 1.3, "spring": 42000, "damping": 1100, "travel": 0.03, "drive": true }],
-    "engine": { "torque": 420, "power": 0, "topSpeed": 4.8, "drag": 0, "unicycle": { "pedal": 130 } }, "brake": 0, "leanTorque": 320, "sway": 900,
-    "grip": null, "feet": { "kind": "pedals", "radius": 95, "gear": 1, "cadence": 120, "fixed": true }, "hop": { "crouch": 150, "extend": 110, "grab": [70, 490] }, "balance": 260,
+    "engine": { "torque": 420, "power": 0, "topSpeed": 4.8, "drag": 0, "unicycle": { "pedal": 130 } }, "brake": 0, "leanTorque": 480, "sway": 500,
+    "grip": null, "feet": { "kind": "pedals", "radius": 95, "gear": 1, "cadence": 120, "fixed": true }, "hop": { "crouch": 150, "extend": 110, "grab": [70, 490] }, "balance": 550,
     "posture": { "crouch": { "hip": [-15, 585], "lean": 24 }, "tall": { "hip": [-8, 645], "lean": 2 }, "neutral": { "hip": [-15, 612], "lean": 4 }, "back": { "hip": [-70, 600], "lean": 2 }, "forward": { "hip": [50, 600], "lean": 14 } },
     "hold": { "hands": 0, "seat": 8500 }
   },

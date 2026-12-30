@@ -178,7 +178,8 @@ describe('someone at a keyboard, reacting late', () => {
   it('can hop the unicycle, holding on to the seat', () => {
     const g = play(flat, '', 'unicycle'), p = person(2, 1), { chassis, wheels, spec } = g.vehicle, at = spec.hop!.grab!; while (g.time < 2) g.step(p(g));
     for (let n = 0; n < 4; n++) {
-      for (let i = 0; i < seconds(0.35); i++) g.step({ ...p(g), stance: -1 });
+      const until = g.time + 5; let crouched = 0; // waits to be fairly upright: from a deep lean there is no jumping
+      while (g.time < until && (crouched < seconds(0.35) || Math.abs(chassis.getAngle()) > 12 * DEG)) { g.step({ ...p(g), stance: -1 }); crouched++; }
       for (const arm of ['farm_n', 'farm_f'] as const) { const h = g.rider.body[arm].getWorldPoint({ x: g.rider.plan.farm / ART, y: 0 }), s = chassis.getWorldPoint({ x: at[0] / ART, y: at[1] / ART }); expect(Math.hypot(h.x - s.x, h.y - s.y)).toBeLessThan(0.08); }
       let high = 0; for (let i = 0; i < seconds(1.5); i++) { g.step(p(g)); high = Math.max(high, wheels[0].body.getPosition().y - wheels[0].spec.radius / ART); }
       expect(high).toBeGreaterThan(0.2); expect(g.rider.riding).toBe(true);
