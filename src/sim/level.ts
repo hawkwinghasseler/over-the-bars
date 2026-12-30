@@ -9,7 +9,7 @@ import { setMass } from './vehicle';
  * On the ground at the current spot: crates, barrels (loose, they roll), seesaw, log, hurdle (a loose bar at this height: jump it or knock it off), sign (hangs down to this height: duck), checkpoint, finish.
  * Across a pit of their own: bridge, rotten (planks that drop soon after they are touched), ferry (length, platform width, seconds there and back).
  * rail (length, height, rise): a railing. Anything low rolls under it while its rider jumps over; boards can land on it and slide along.
- * To send people back a little: stop (a barrier this high), plate (step on it to open the gates of its stretch and let the hatch down. With numbers they count in that order only, and the last one opens things; an "up" plate lifts the hatch again), gate (a barrier that opens; "flip" opens it for a somersault instead), hatch (a floor this long, hinged at its far end, that swings down this far to make a ramp going back). A hatch, like a route, does not move the current spot on.
+ * To send people back a little: stop (a barrier this high), plate (step on it to open the gates of its stretch and let the hatch down. With numbers they count in that order only, and the last one opens things; an "up" plate lifts the hatch again), gate (a barrier that opens), hatch (a floor this long, hinged at its far end, that swings down this far to make a ramp going back). A hatch, like a route, does not move the current spot on.
  * route: a second way, raised on posts. It starts so far ahead and so high above here, and is laid from ground pieces of its own; the ground carries on underneath.
  */
 export type Piece =
@@ -17,17 +17,25 @@ export type Piece =
   | ['pit', number, number] | ['steps', number, number, number] | ['bumps', number, number, number]
   | ['crates', number, number, number] | ['seesaw', number] | ['bridge', number, number] | ['log', number] | ['hurdle', number]
   | ['barrels', number, number] | ['sign', number] | ['rotten', number, number] | ['ferry', number, number, number]
-  | ['rail', number, number, number] | ['stop', number] | ['plate'] | ['plate', number | 'up'] | ['gate', number] | ['gate', number, 'flip'] | ['hatch', number, number]
+  | ['rail', number, number, number] | ['stop', number] | ['plate'] | ['plate', number | 'up'] | ['gate', number] | ['hatch', number, number]
   | ['route', number, number, Piece[]] | ['checkpoint'] | ['finish'];
-export interface LevelSpec { name: string; blurb: string; /** What it looks like: a name from src/view/places.ts or venues.ts. */ place?: string; sky: [string, string]; hills: [string, string]; ground: [string, string]; pieces: Piece[] }
+/**
+ * Parts of a course that is built rather than laid: each is put at a place of its own, in metres, so the way through can climb, double back and pass over itself.
+ * deck (x, y, pieces): a thin floor laid from ground pieces. block: a solid shape. curl (x, y, radius, from, to): the inside of a curved wall round a centre, in degrees, 0 to the right and 90 up.
+ * mark (x, y): the next checkpoint, a place to stand; they have to be reached in order, and the last one is the finish. arrow (x, y, degrees, bend): a painted sign for the way on; one that bends goes round that many degrees, for a somersault.
+ */
+export type Part = ['deck', number, number, Piece[]] | ['block', [number, number][]] | ['curl', number, number, number, number, number] | ['mark', number, number] | ['arrow', number, number, number] | ['arrow', number, number, number, number];
+/** How near counts as having reached a mark, metres. */
+const REACH = 1.3;
+export interface LevelSpec { /** Free-standing parts, over the ground made by `pieces`. */ build?: Part[]; /** Roughly how a rider goes through a built course. */ line?: [number, number][]; name: string; blurb: string; /** What it looks like: a name from src/view/places.ts or venues.ts. */ place?: string; sky: [string, string]; hills: [string, string]; ground: [string, string]; pieces: Piece[] }
 
 /** `used`: someone has been on it since the last start. */
 export interface Route { top: { x: number; y: number }[]; body: Body; used: boolean }
 /** `since`: seconds since a rotten plank was first touched. */
-export interface Prop { since?: number; /** A plate that has been stepped on, a gate that is out of the way, or a hatch let down. */ open?: boolean; /** A plate that lifts the hatch. */ up?: boolean; /** A plate's place in the order. */ turn?: number; /** How far a hatch swings, radians. */ drop?: number; /** Opens for a somersault. */ flip?: boolean; kind: 'rail' | 'stop' | 'plate' | 'gate' | 'hatch' | 'barrel' | 'sign' | 'rotten' | 'ferry' | 'bar' | 'crate' | 'plank' | 'ramp' | 'log' | 'pivot'; body: Body; w: number; h: number; home: { x: number; y: number; a: number } }
+export interface Prop { since?: number; /** A plate that has been stepped on, a gate that is out of the way, or a hatch let down. */ open?: boolean; /** A plate that lifts the hatch. */ up?: boolean; /** A plate's place in the order. */ turn?: number; /** How far a hatch swings, radians. */ drop?: number; kind: 'rail' | 'stop' | 'plate' | 'gate' | 'hatch' | 'barrel' | 'sign' | 'rotten' | 'ferry' | 'bar' | 'crate' | 'plank' | 'ramp' | 'log' | 'pivot'; body: Body; w: number; h: number; home: { x: number; y: number; a: number } }
 export const START = 6;
 /** How thick a raised route is, and how long a rotten plank holds. */
-export const DECK = 0.16, ROTTEN = 0.3;
+export const DECK = 0.16, CURL = 0.22, ROTTEN = 0.3;
 /** How fast a hatch swings, radians a second. */
 const SWING = 0.7;
 const near = (points: { x: number; y: number }[], x: number, below: number) => {
@@ -47,6 +55,11 @@ export class Level {
   readonly checkpoints: number[] = [START];
   readonly props: Prop[] = [];
   readonly routes: Route[] = [];
+  /** Solid shapes of a built course, and its signs. */
+  readonly blocks: { x: number; y: number }[][] = [];
+  readonly arrows: { x: number; y: number; angle: number; bend: number }[] = [];
+  /** The marks of a built course, first the start. Empty on one that is laid from left to right. */
+  readonly marks: { x: number; y: number }[] = [];
   readonly ferries: { prop: Prop; from: number; to: number; period: number }[] = [];
   time = 0;
   finish = Infinity;
@@ -60,8 +73,27 @@ export class Level {
     this.bottom = Math.min(...this.points.map((q) => q.y));
     this.ground = world.createBody();
     this.ground.createFixture({ shape: new ChainShape(this.points, false), friction: 0.95, filterCategoryBits: HIT.ground });
-    for (const f of later) f();
+    for (const f of later) f(); this.build(spec.build ?? []);
   }
+
+  private build(parts: Part[]) {
+    const solid = (shape: { x: number; y: number }[]) => { this.blocks.push(shape); this.world.createBody().createFixture({ shape: new ChainShape(shape, true), friction: 0.95, filterCategoryBits: HIT.ground }); };
+    for (const p of parts) switch (p[0]) {
+      case 'deck': this.route(p[3], p[1], p[2]); break;
+      case 'block': solid(p[1].map(([x, y]) => ({ x, y }))); break;
+      case 'curl': { const [, x, y, r, from, to] = p, n = Math.max(4, Math.ceil(Math.abs(to - from) / 8)), arc = (q: number) => Array.from({ length: n + 1 }, (_, i) => { const a = ((from + ((to - from) * i) / n) * Math.PI) / 180; return { x: x + Math.cos(a) * q, y: y + Math.sin(a) * q }; }); solid([...arc(r), ...arc(r + CURL).reverse()]); break; }
+      case 'mark': this.marks.push({ x: p[1], y: p[2] }); break;
+      case 'arrow': this.arrows.push({ x: p[1], y: p[2], angle: p[3], bend: p[4] ?? 0 }); break;
+    }
+    if (this.marks.length) { this.checkpoints.splice(0, Infinity, ...this.marks.slice(0, -1).map((m) => m.x)); this.finish = this.marks[this.marks.length - 1].x; }
+  }
+  /** Whether someone at p has reached the next checkpoint after `from`, or the finish. */
+  reached(from: number, p: { x: number; y: number }): 'checkpoint' | 'finish' | null {
+    if (this.marks.length) { const m = this.marks[from + 1]; return m && Math.abs(m.x - p.x) < REACH && p.y > m.y - 0.3 && p.y < m.y + 2.2 ? (from + 2 === this.marks.length ? 'finish' : 'checkpoint') : null; }
+    return p.x > this.checkpoints[from + 1] ? 'checkpoint' : p.x > this.finish ? 'finish' : null;
+  }
+  /** The floor to start from at x, for this checkpoint. */
+  floor(checkpoint: number, x: number) { const m = this.marks[checkpoint]; return m ? this.under(x, m.y + 0.6) : this.heightAt(x); }
 
   /** Lays pieces end to end from a spot, adding to `points`. Things that stand on them go in `later`, for when the ground exists. */
   private lay(pieces: Piece[], x: number, y: number, points: { x: number; y: number }[], later: (() => void)[]) {
@@ -90,7 +122,7 @@ export class Level {
         case 'hurdle': later.push(() => { const b = this.add('bar', at.x, at.y + p[1], 0.07, 0.07, 300); b.setGravityScale(0); b.setAwake(false); }); break;
         case 'rail': later.push(() => this.rail(at.x, at.y + p[2], p[1], p[3])); break;
         case 'stop': later.push(() => this.add('stop', at.x, at.y + p[1] / 2, 0.24, p[1], 0)); break;
-        case 'gate': later.push(() => { this.add('gate', at.x, at.y + p[1] / 2, 0.2, p[1], 0); this.last.flip = p[2] === 'flip'; }); break;
+        case 'gate': later.push(() => { this.add('gate', at.x, at.y + p[1] / 2, 0.2, p[1], 0); }); break;
         case 'hatch': later.push(() => { this.add('hatch', at.x + p[1] / 2, at.y - DECK / 2, p[1], DECK, 0, true); this.last.drop = Math.asin(p[2] / p[1]); }); break;
         case 'plate': later.push(() => { this.add('plate', at.x, at.y + 0.05, 0.7, 0.1, 0); this.last.up = p[1] === 'up'; this.last.turn = typeof p[1] === 'number' ? p[1] : 1; }); break;
         case 'seesaw': later.push(() => this.seesaw(at.x + p[1] / 2, at.y, p[1])); to(x + p[1], y); break;
@@ -113,7 +145,7 @@ export class Level {
     this.time += dt;
     for (const { prop, from, to, period } of this.ferries) { const x = (from + to) / 2 - ((to - from) / 2) * Math.cos((this.time * 2 * Math.PI) / period); prop.body.setLinearVelocity({ x: (x - prop.body.getPosition().x) / dt, y: 0 }); }
     const touched = (b: Body) => { for (let c = b.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && c.other?.isDynamic()) return true; return false; };
-    for (const p of this.props) if (p.kind === 'plate' && !p.open && this.live(p) && touched(p.body)) { p.open = true; if (p.up) this.nearby(p.home.x, (q) => { if (q.kind === 'hatch') q.open = false; }); else { let left = 0; this.nearby(p.home.x, (q) => { if (q.kind === 'plate' && !q.up && !q.open) left++; }); if (!left) this.unlock(p.home.x, false); } }
+    for (const p of this.props) if (p.kind === 'plate' && !p.open && this.live(p) && touched(p.body)) { p.open = true; if (p.up) this.nearby(p.home.x, (q) => { if (q.kind === 'hatch') q.open = false; }); else { let left = 0; this.nearby(p.home.x, (q) => { if (q.kind === 'plate' && !q.up && !q.open) left++; }); if (!left) this.unlock(p.home.x); } }
     for (const p of this.props) if (p.kind === 'hatch') { // swings on its far end
       const to = p.open ? p.drop! : 0, was = p.body.getAngle(), a = was + clamp(to - was, -SWING * dt, SWING * dt), x = p.home.x + p.w / 2, at = p.body.getPosition();
       p.body.setLinearVelocity({ x: (x - (Math.cos(a) * p.w) / 2 - at.x) / dt, y: (p.home.y - (Math.sin(a) * p.w) / 2 - at.y) / dt }); p.body.setAngularVelocity((a - was) / dt);
@@ -124,11 +156,15 @@ export class Level {
 
   /** Highest ground at x, not counting raised routes. */
   heightAt(x: number) { return near(this.points, x, Infinity); }
-  /** What someone at this height would come down on at x: ground or a raised route. */
-  under(x: number, y: number) { return Math.max(near(this.points, x, Infinity), ...this.routes.map((r) => near(r.top, x, y))); }
+  /** What someone at this height would come down on at x: ground, a raised route or a block. */
+  under(x: number, y: number) {
+    let best = Math.max(near(this.points, x, Infinity), ...this.routes.map((r) => near(r.top, x, y)));
+    for (const s of this.blocks) for (let i = 0; i < s.length; i++) { const a = s[i], b = s[(i + 1) % s.length]; if (a.x !== b.x && (a.x - x) * (b.x - x) <= 0) { const h = a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x); if (h <= y && h > best) best = h; } }
+    return best;
+  }
 
-  /** Opens the gates and lets down the hatch between the checkpoints either side of x: those worked by a plate, or those that want a flip. */
-  unlock(x: number, flip: boolean) { this.nearby(x, (p) => { if ((p.kind === 'gate' || p.kind === 'hatch') && !!p.flip === flip) { p.open = true; if (p.kind === 'gate') p.body.setActive(false); } }); }
+  /** Opens the gates and lets down the hatch between the checkpoints either side of x. */
+  private unlock(x: number) { this.nearby(x, (p) => { if (p.kind === 'gate' || p.kind === 'hatch') { p.open = true; if (p.kind === 'gate') p.body.setActive(false); } }); }
   /** Whether it is this plate's turn: the others of its stretch with a lower number have been stepped on, or, for one that lifts a hatch, the hatch is down. */
   live(plate: Prop) { let first = !plate.up; if (plate.up) this.nearby(plate.home.x, (p) => { if (p.kind === 'hatch' && p.open) first = true; }); else this.nearby(plate.home.x, (p) => { if (p.kind === 'plate' && !p.up && !p.open && p.turn! < plate.turn!) first = false; }); return first; }
   private nearby(x: number, act: (p: Prop) => void) {

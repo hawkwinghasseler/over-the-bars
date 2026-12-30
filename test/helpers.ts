@@ -42,7 +42,7 @@ function retreat(g: Game): Controls {
   const v = g.vehicle, { engine, thrust } = { engine: v.spec.engine, thrust: v.spec.engine.thrust }, { x } = v.chassis.getPosition(), l = v.load(), reach = v.wheels[0].body.getPosition().y + 0.4, hatch = g.level.props.find((p) => p.kind === 'hatch' && p.open), bed = (q: number) => { const d = hatch ? q - hatch.body.getPosition().x : 9; return Math.max(g.level.under(q, reach), hatch && Math.abs(d) < hatch.w / 2 ? hatch.body.getPosition().y + d * Math.tan(hatch.body.getAngle()) : -Infinity); };
   const air = !v.wheels.some((w) => v.onGround(w)), slope = Math.atan2(bed(x + 0.3) - bed(x - 0.7), 1), tilt = wrap(v.chassis.getAngle() - clamp(slope, -0.6, 0.6)), lean = clamp(tilt * 2.5 + v.chassis.getAngularVelocity() * 0.6, -1, 1), c = { ...REST, lean: Math.abs(lean) > 0.15 ? lean : 0 };
   if (thrust) { const turn = (l.vx < -2 ? -0.6 : -Math.PI) - v.aim; return { ...c, throttle: clamp(turn * 8, 0, 1), brake: clamp(-turn * 8, 0, 1) }; }
-  if (engine.reverse) return { ...c, brake: air ? 0 : 1 };
+  if (engine.reverse) return { ...c, brake: air || l.vx < -3 ? 0 : 1, throttle: !air && l.vx < -3.8 ? 0.6 : 0 };
   if (v.spec.turns) return v.way > 0 ? { ...c, brake: Math.abs(l.vx) < 0.4 && !air ? 1 : 0 } : { ...c, throttle: l.vx > -2 && !air && v.stroke < 0.5 ? 1 : 0, brake: l.vx < -2.6 && !air ? 0.5 : 0 };
   return { ...c, brake: l.vx < -2.2 && !air ? 0.6 : 0 };
 }
@@ -94,7 +94,7 @@ export function pilot(g: Game, target: number): Controls {
   if (back) return retreat(g); if (g.vehicle.way < 0) return { ...REST, brake: 1 };
   const trick = dropIn(g) ?? railing(g); if (trick) return { ...trick, meant: true } as Meant;
   // A closed gate: slow down for it.
-  const shut = g.level.props.find((p) => p.kind === 'gate' && !p.open && !p.flip && p.home.x > g.vehicle.chassis.getPosition().x && p.home.x < g.vehicle.chassis.getPosition().x + 14);
+  const shut = g.level.props.find((p) => p.kind === 'gate' && !p.open && p.home.x > g.vehicle.chassis.getPosition().x && p.home.x < g.vehicle.chassis.getPosition().x + 14);
   if (shut) target = Math.min(target, Math.sqrt(Math.max(0.3, shut.home.x - g.vehicle.chassis.getPosition().x - 1.6) * (g.vehicle.spec.brake > 30 ? 3 : 1.6)) + 0.2);
   const { x } = g.vehicle.chassis.getPosition(), v = g.vehicle.chassis.getLinearVelocity(), ahead = Math.max(0.6, v.x * 0.35);
   // The surface a wheel would meet: the ground, or the planks of a bridge or seesaw over it.
@@ -163,7 +163,13 @@ export function wholeRide(level: LevelSpec, vehicle: keyof typeof VEHICLES, driv
 }
 
 export const COURSES = Object.fromEntries(Object.entries(import.meta.glob<LevelSpec>('../src/data/levels/*.json', { eager: true, import: 'default' })).map(([k, v]) => [k.replace(/.*\/|\.json/g, ''), v]));
-export const ends = (level: LevelSpec) => level.pieces.filter((p) => p[0] === 'checkpoint' || p[0] === 'finish');
+export const ends = (level: LevelSpec) => level.build ? level.build.filter((p) => p[0] === 'mark').slice(1) : level.pieces.filter((p) => p[0] === 'checkpoint' || p[0] === 'finish');
+/** Keys held for so many seconds: power (-1 is the brake), lean, stance, seconds. */
+export type Press = [number, number, number, number];
+/** Plays key presses back, frame by frame, until they run out, the rider is off or `stop` says so. */
+export function playback(g: Game, way: Press[], stop: (frame: number, press: number) => boolean) {
+  let frame = 0; for (let k = 0; k < way.length; k++) { const [go, lean, stance, time] = way[k]; for (let i = 0; i < seconds(time); i++, frame++) { if (!g.rider.riding || stop(frame, k)) return; g.step({ ...REST, throttle: Math.max(0, go), brake: Math.max(0, -go), lean, stance }); } }
+}
 export const seconds = (n: number) => Math.round(n * 120);
 export const flat = course(['flat', 300], ['finish']);
 /** Gives everything aboard a running start from x. */

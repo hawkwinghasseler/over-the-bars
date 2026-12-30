@@ -1,11 +1,16 @@
 import type { Game } from '../sim/game';
 import { DECK, type Level, type LevelSpec, type Prop, rampOutline, type Route } from '../sim/level';
+import { mix } from '../sim/units';
 import { INK, Pen, type Place, seeded } from './pen';
 import { dress, PLACES, type Standing } from './places';
 
 export interface Camera { x: number; y: number; zoom: number }
+interface P2 { x: number; y: number }
 interface Puff { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number }
 interface Splinter { x: number; y: number; vx: number; vy: number; a: number; spin: number; w: number; age: number }
+
+/** Height of a deck at x. */
+const near = (top: { x: number; y: number }[], x: number) => { const i = Math.max(1, top.findIndex((p) => p.x >= x)), a = top[i - 1], b = top[i]; return b.x > a.x ? a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x) : b.y; };
 
 /** Everything except the rider and vehicle: sky, hills, ground, props, flags and dust. */
 export class Scenery {
@@ -13,6 +18,8 @@ export class Scenery {
   private splinters: Splinter[] = [];
   /** How far each gate has been lifted, 0 to 1. */
   private lifted = new WeakMap<Prop, number>();
+  /** Per level: how far along the surface each point is, and the general lie of the land every two metres, which the background follows. */
+  private lie: { level: Level; along: number[]; from: number; trend: number[] } | null = null;
   private dressed: { spec: LevelSpec; things: Standing[] } | null = null;
   constructor(private c: CanvasRenderingContext2D) {}
 
@@ -28,17 +35,20 @@ export class Scenery {
   draw(g: Game, w: number, h: number, cam: Camera, dt: number) {
     const { c } = this, s = g.level.spec, sky = c.createLinearGradient(0, 0, 0, h);
     c.setTransform(1, 0, 0, 1, 0, 0); sky.addColorStop(0, s.sky[1]); sky.addColorStop(1, s.sky[0]); c.fillStyle = sky; c.fillRect(0, 0, w, h);
-    const place = PLACES[s.place ?? 'quarry'];
-    if (!place.indoors) { this.weather(w, h, cam); this.hills(w, h, cam, 0.12, h * 0.5, s.hills[0], 1.7); }
-    this.skyline(w, h, cam, place); if (!place.indoors) this.hills(w, h, cam, 0.3, h * 0.7, s.hills[1], 4.1);
+    const place = PLACES[s.place ?? 'quarry'], far = this.distance(g.level, cam, h);
+    if (!place.indoors) { this.weather(w, h, far); this.hills(w, h, far, 0.12, h * 0.5, s.hills[0], 1.7); }
+    this.skyline(w, h, far, place); if (!place.indoors) this.hills(w, h, far, 0.3, h * 0.7, s.hills[1], 4.1);
     c.setTransform(cam.zoom, 0, 0, -cam.zoom, w / 2 - cam.x * cam.zoom, h / 2 + cam.y * cam.zoom);
     c.lineJoin = 'round'; c.lineCap = 'round';
     const left = cam.x - w / 2 / cam.zoom - 2, right = cam.x + w / 2 / cam.zoom + 2, seen = (x: number) => x > left && x < right;
     this.beside(g.level, left, right, s.sky[0]);
-    g.level.checkpoints.slice(1).forEach((x, i) => seen(x) && this.flag(x, g.level.heightAt(x), g.checkpoint > i ? '#3f9a5f' : '#f6ead0'));
-    if (seen(g.level.finish)) this.finish(g.level.finish, g.level.heightAt(g.level.finish));
+    const { marks } = g.level, end = marks.length ? marks[marks.length - 1] : { x: g.level.finish, y: g.level.heightAt(g.level.finish) };
+    g.level.checkpoints.slice(1).forEach((x, i) => seen(x) && this.flag(x, marks.length ? marks[i + 1].y : g.level.heightAt(x), g.checkpoint > i ? '#3f9a5f' : marks.length && g.checkpoint === i ? '#f6c945' : '#f6ead0')); // on a built course the next one stands out
+    if (seen(end.x)) this.finish(end.x - (marks.length ? 1.6 : 0), end.y);
     this.ground(g, left, right, cam.y - h / cam.zoom, s.ground, place);
     for (const r of g.level.routes) if (r.top[0].x < right && r.top[r.top.length - 1].x > left) this.route(g, r, place.route);
+    for (const b of g.level.blocks) if (b.some((p) => seen(p.x))) this.block(b, s.ground, place);
+    for (const a of g.level.arrows) if (seen(a.x)) this.arrow(a);
     for (const p of g.level.props) if ((p.body.isActive() || p.kind === 'gate') && seen(p.body.getPosition().x)) { if (!this.trick(g, p, place, dt)) this.prop(g, p, place); } else if (p.kind === 'rail' && p.home.x - p.w / 2 < right && p.home.x + p.w / 2 > left) this.trick(g, p, place, dt);
     this.splinters = this.splinters.filter((p) => (p.age += dt) < 1.6);
     for (const p of this.splinters) {
@@ -51,18 +61,30 @@ export class Scenery {
     c.globalAlpha = 1;
   }
 
+  /** Where the background thinks the camera is, in pixels. It leaves out the zoom, which would drag everything far away sideways, and the general slope of the course, which would lift it off the horizon. */
+  private distance(level: Level, cam: Camera, h: number) {
+    if (this.lie?.level !== level) {
+      const pts = level.points, along = [0], from = pts[0].x, end = pts[pts.length - 1].x, raw: number[] = []; for (let i = 1; i < pts.length; i++) along.push(along[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+      for (let x = from; x <= end; x += 2) raw.push(level.heightAt(x)); const known = raw.map((y) => (Number.isFinite(y) ? y : 0));
+      const soft = (a: number[]) => { const t = [0]; for (const y of a) t.push(t[t.length - 1] + y); return a.map((_, i) => { const lo = Math.max(0, i - 12), hi = Math.min(a.length, i + 13); return (t[hi] - t[lo]) / (hi - lo); }); };
+      this.lie = { level, along, from, trend: soft(soft(known)) };
+    }
+    const { trend, from } = this.lie, at = Math.min(trend.length - 1.001, Math.max(0, (cam.x - from) / 2)), i = Math.floor(at), k = h / 9;
+    return { x: cam.x * k, y: (cam.y - mix(trend[i], trend[i + 1] ?? trend[i], at - i)) * k };
+  }
+
   /** Sun and slow clouds. */
-  private weather(w: number, h: number, cam: Camera) {
+  private weather(w: number, h: number, far: P2) {
     const { c } = this; c.fillStyle = '#fff6dc'; c.globalAlpha = 0.35; c.beginPath(); c.arc(w * 0.76, h * 0.2, h * 0.1, 0, 7); c.fill(); c.globalAlpha = 0.8; c.beginPath(); c.arc(w * 0.76, h * 0.2, h * 0.065, 0, 7); c.fill();
-    c.globalAlpha = 0.5; const gap = h * 0.9, shift = cam.x * cam.zoom * 0.04;
+    c.globalAlpha = 0.5; const gap = h * 0.9, shift = far.x * 0.04;
     for (let i = Math.floor(shift / gap) - 1; i * gap - shift < w + gap; i++) { const r = seeded(i + 900), x = i * gap - shift + r() * gap * 0.4, y = h * (0.1 + r() * 0.2), k = h * (0.03 + r() * 0.025); c.beginPath(); for (const [a, b, q] of [[-1.7, 0, 0.7], [-0.7, -0.5, 1], [0.5, -0.7, 1.1], [1.6, -0.1, 0.8]]) { c.moveTo(x + a * k, y + b * k); c.arc(x + a * k, y + b * k, q * k, 0, 7); } c.rect(x - 1.7 * k, y - 0.1 * k, 3.4 * k, 0.8 * k); c.fill(); }
     c.globalAlpha = 1;
   }
 
   /** Buildings, rock faces or works in the middle distance. */
-  private skyline(w: number, h: number, cam: Camera, place: Place) {
-    const { c } = this, k = h / 14, step = place.skyline.width * k, shift = cam.x * cam.zoom * 0.2, pen = new Pen(c, 0);
-    for (let i = Math.floor(shift / step); i * step - shift < w; i++) { c.save(); c.translate(i * step - shift, h * 0.64 + cam.y * cam.zoom * 0.06); c.scale(k, -k); place.skyline.draw(pen, seeded(i + 500)); c.restore(); }
+  private skyline(w: number, h: number, far: P2, place: Place) {
+    const { c } = this, k = h / 14, step = place.skyline.width * k, shift = far.x * 0.2, pen = new Pen(c, 0);
+    for (let i = Math.floor(shift / step); i * step - shift < w; i++) { c.save(); c.translate(i * step - shift, h * 0.64 + far.y * 0.06); c.scale(k, -k); place.skyline.draw(pen, seeded(i + 500)); c.restore(); }
   }
 
   /** What stands beside the track, with a little haze over it so that riders and obstacles stay easy to see. */
@@ -73,10 +95,10 @@ export class Scenery {
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.3; c.fillStyle = haze; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.restore();
   }
 
-  private hills(w: number, h: number, cam: Camera, depth: number, base: number, colour: string, seed: number) {
-    const { c } = this, shift = cam.x * cam.zoom * depth;
-    c.fillStyle = colour; c.beginPath(); c.moveTo(0, h);
-    for (let x = 0; x <= w + 24; x += 24) { const u = ((x + shift) / h) * 2; c.lineTo(x, base + cam.y * cam.zoom * depth * 0.3 - h * (0.07 * Math.sin(u * 1.3 + seed) + 0.05 * Math.sin(u * 2.9 + seed * 2) + 0.02 * Math.sin(u * 7.1))); }
+  private hills(w: number, h: number, far: P2, depth: number, base: number, colour: string, seed: number) {
+    const { c } = this, shift = far.x * depth;
+    c.fillStyle = colour; c.beginPath(); c.moveTo(-24, h);
+    for (let x = -(((shift % 24) + 24) % 24); x <= w + 24; x += 24) { const u = ((x + shift) / h) * 2; c.lineTo(x, base + far.y * depth * 0.3 - h * (0.07 * Math.sin(u * 1.3 + seed) + 0.05 * Math.sin(u * 2.9 + seed * 2) + 0.02 * Math.sin(u * 7.1))); }
     c.lineTo(w + 24, h); c.fill();
   }
 
@@ -92,16 +114,34 @@ export class Scenery {
     const pen = new Pen(c, 0), rim = new Pen(c, 0.018);
     for (let i = Math.floor(left / 0.9); i * 0.9 < right; i++) { const r = seeded(i + 4000), x = (i + r()) * 0.9; c.save(); c.translate(x, g.level.heightAt(x) - 0.6 - r() * r() * 5); c.rotate(r() * 2 - 1); c.globalAlpha = 0.7; place.buried(pen, r); c.restore(); }
     path(); c.strokeStyle = top; c.lineWidth = 0.42; c.stroke(); path(); c.strokeStyle = '#ffffff30'; c.lineWidth = 0.13; c.stroke();
-    if (place.joints) { c.save(); c.translate(0, -0.13); path(); c.lineCap = 'butt'; c.setLineDash([0.05, place.joints[1]]); c.strokeStyle = place.joints[0]; c.lineWidth = 0.18; c.stroke(); c.restore(); }
+    if (place.joints) { c.save(); c.translate(0, -0.13); path(); c.lineCap = 'butt'; c.setLineDash([0.05, place.joints[1]]); c.lineDashOffset = this.lie!.along[a + 1]; // counted from the start of the course, not from the edge of the screen
+      c.strokeStyle = place.joints[0]; c.lineWidth = 0.18; c.stroke(); c.lineDashOffset = 0; c.restore(); }
     c.restore();
     for (let i = Math.floor(left / 0.7); i * 0.7 < right; i++) { const r = seeded(i + 8000), x = (i + r()) * 0.7; if (r() < 0.45 || Math.abs(g.level.heightAt(x + 0.15) - g.level.heightAt(x - 0.15)) > 0.25) continue; c.save(); c.translate(x, g.level.heightAt(x)); place.edge(rim, r); c.restore(); }
     path(); c.strokeStyle = INK; c.lineWidth = 0.055; c.stroke();
   }
 
+  /** A solid part of a built course: packed earth behind a steel edge. */
+  private block(shape: { x: number; y: number }[], [soil, top]: [string, string], place: Place) {
+    const { c } = this, path = () => { c.beginPath(); for (const p of shape) c.lineTo(p.x, p.y); c.closePath(); }, xs = shape.map((p) => p.x), ys = shape.map((p) => p.y), left = Math.min(...xs), right = Math.max(...xs), low = Math.min(...ys), high = Math.max(...ys);
+    path(); c.save(); c.clip(); c.fillStyle = soil; c.fillRect(left, low, right - left, high - low);
+    c.strokeStyle = place.route.post; c.lineWidth = 0.07; c.globalAlpha = 0.55; c.beginPath(); for (let x = Math.floor(left / 2) * 2; x < right; x += 2) { c.moveTo(x, low); c.lineTo(x, high); c.moveTo(x, low); c.lineTo(x + 2, high); } c.stroke(); c.globalAlpha = 1;
+    path(); c.strokeStyle = top; c.lineWidth = 0.3; c.stroke(); c.restore(); path(); c.strokeStyle = INK; c.lineWidth = 0.055; c.stroke();
+  }
+
+  /** A painted board that shows the way on. One that bends starts upwards and goes round, for a somersault. */
+  private arrow({ x, y, angle, bend }: { x: number; y: number; angle: number; bend: number }) {
+    const { c } = this, tip = (px: number, py: number, a: number) => { c.save(); c.translate(px, py); c.rotate(a); c.beginPath(); c.moveTo(0.28, 0); c.lineTo(-0.12, 0.27); c.lineTo(-0.12, -0.27); c.closePath(); c.fill(); c.restore(); };
+    c.save(); c.translate(x, y); c.fillStyle = '#f6c945'; c.strokeStyle = INK; c.lineWidth = 0.05; c.beginPath(); if (bend) c.arc(0, 0, 0.95, 0, 7); else c.rect(-0.8, -0.42, 1.6, 0.84); if (!bend) c.rotate((angle * Math.PI) / 180);
+    if (!bend) { c.beginPath(); c.rect(-0.8, -0.42, 1.6, 0.84); } c.fill(); c.stroke(); c.fillStyle = c.strokeStyle = INK; c.lineWidth = 0.16; c.lineCap = 'butt'; c.beginPath();
+    if (bend) { const from = -0.9, to = from + (bend * Math.PI) / 180; c.arc(0, 0, 0.5, from, to); c.stroke(); tip(Math.cos(to) * 0.5, Math.sin(to) * 0.5, to + Math.PI / 2); } else { c.moveTo(-0.55, 0); c.lineTo(0.2, 0); c.stroke(); tip(0.3, 0, 0); }
+    c.restore();
+  }
+
   /** A raised way: brick piers in the town, braced poles elsewhere, and a deck with a bright lip so it reads as something to ride on. */
   private route(g: Game, { top }: Route, look: Place['route']) {
     const { c } = this, a = top[0], b = top[top.length - 1], n = Math.max(1, Math.round((b.x - a.x - 1) / 3)), deck = () => { c.beginPath(); for (const p of top) c.lineTo(p.x, p.y); }, pen = new Pen(c);
-    const feet = Array.from({ length: n + 1 }, (_, i) => { const x = a.x + 0.5 + ((b.x - a.x - 1) * i) / n; return { x, y: g.level.under(x, Infinity) - DECK, foot: g.level.heightAt(x) }; }).filter((f) => f.y - f.foot > 0.1);
+    const feet = Array.from({ length: n + 1 }, (_, i) => { const x = a.x + 0.5 + ((b.x - a.x - 1) * i) / n; const y = near(top, x) - DECK; return { x, y, foot: g.level.under(x, y - 0.05) }; }).filter((f) => f.y - f.foot > 0.1);
     if (look.brace) feet.forEach((f, i) => { const q = feet[i + 1]; if (!q || q.x - f.x > 4) return; pen.rod(0.045, look.post, f.x, Math.max(f.foot, f.y - 2.2), q.x, q.y); pen.rod(0.045, look.post, f.x, f.y, q.x, Math.max(q.foot, q.y - 2.2)); });
     for (const f of feet) {
       pen.box(f.x - look.width / 2, f.foot - 0.1, look.width, f.y - f.foot + 0.1, look.post);
@@ -128,9 +168,8 @@ export class Scenery {
       return true; }
     if (kind === 'gate') {
       const was = this.lifted.get(p) ?? 0, up = p.open ? Math.min(1, was + dt * 2.5) : Math.max(0, was - dt * 5), top = foot + h * 2 + 0.25; this.lifted.set(p, up);
-      pen.box(home.x - 0.19, foot, 0.1, top - foot, '#5d646e'); pen.box(home.x + 0.09, foot, 0.1, top - foot, '#5d646e'); striped(home.x, foot + up * (h + 0.1), w, h, p.flip ? '#7a4fb0' : '#d6423f', '#f6ead0'); pen.box(home.x - 0.3, top, 0.6, 0.14, '#4a4d55');
-      pen.disc(home.x, top + (p.flip ? 0.5 : 0.28), p.flip ? 0.36 : 0.14, p.open ? '#4fae6a' : p.flip ? '#f6ead0' : '#d6423f');
-      if (p.flip) { const y = top + 0.5; c.lineWidth = 0.07; c.strokeStyle = INK; c.beginPath(); c.arc(home.x, y, 0.2, -0.6, 4.1); c.stroke(); const a = 4.1, x = home.x + Math.cos(a) * 0.2, q = y + Math.sin(a) * 0.2; new Pen(c, 0).poly(INK, x + 0.17, q - 0.05, x - 0.02, q + 0.13, x - 0.05, q - 0.12); } // round and round: turn a somersault
+      pen.box(home.x - 0.19, foot, 0.1, top - foot, '#5d646e'); pen.box(home.x + 0.09, foot, 0.1, top - foot, '#5d646e'); striped(home.x, foot + up * (h + 0.1), w, h, '#d6423f', '#f6ead0'); pen.box(home.x - 0.3, top, 0.6, 0.14, '#4a4d55');
+      pen.disc(home.x, top + 0.28, 0.14, p.open ? '#4fae6a' : '#d6423f');
       return true;
     }
     if (kind !== 'hatch') return false;

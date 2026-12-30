@@ -71,7 +71,7 @@ export class Game {
   }
   private spawn() {
     const x = this.level.checkpoints[this.checkpoint], w = this.vehicleSpec.wheels;
-    const drop = Math.max(...w.map((q) => q.radius - q.at[1])) / ART, ground = Math.max(...w.map((q) => this.level.heightAt(x + q.at[0] / ART)));
+    const drop = Math.max(...w.map((q) => q.radius - q.at[1])) / ART, ground = Math.max(...w.map((q) => this.level.floor(this.checkpoint, x + q.at[0] / ART)));
     this.vehicle = new Vehicle(this.world, this.vehicleSpec, [x, ground + drop + 0.02]);
     this.board(); this.turned = 0; this.landed = null; this.cause = null; this.knock = null; this.thrown = 0; this.lying = 0;
   }
@@ -122,16 +122,16 @@ export class Game {
     if (y < this.level.bottom - 5) this.crash('fell');
     if (!this.rider.riding) { this.thrown = Math.max(this.thrown, x - this.offAt); return; }
     this.somersault();
-    const next = this.level.checkpoints[this.checkpoint + 1];
-    if (next !== undefined && x > next) { this.checkpoint++; this.events.push({ type: 'checkpoint' }); }
-    if (!this.finished && x > this.level.finish) { this.finished = true; this.events.push({ type: 'finish' }); }
+    // A place in a built course only counts once you are standing on it, the right way up.
+    const got = this.finished || (this.level.marks.length && (Math.cos(chassis.getAngle()) < 0.6 || !this.vehicle.wheels.some((w) => this.vehicle.onGround(w)))) ? null : this.level.reached(this.checkpoint, { x, y });
+    if (got === 'checkpoint') this.checkpoint++; if (got === 'finish') this.finished = true; if (got) this.events.push({ type: got });
   }
   /** Counts whole turns made in the air, once the wheels are down again and the rider is still on. */
   private somersault() {
     if (!this.vehicle.wheels.some((w) => this.vehicle.onGround(w))) { this.turned += this.vehicle.chassis.getAngularVelocity() * DT; if (this.landed) this.landed.since = 0; return; }
     const turns = Math.floor(Math.abs(this.turned) / (2 * Math.PI) + 1 - FLIP), back = this.turned * this.vehicle.way > 0; this.turned = 0;
     if (turns) this.landed = { turns: turns + (this.landed?.back === back ? this.landed.turns : 0), back, since: 0 };
-    if (this.landed && (this.landed.since += DT) > STUCK) { this.flips += this.landed.turns; this.level.unlock(this.focus.x, true); this.events.push({ type: 'flip', turns: this.landed.turns, back: this.landed.back }); this.landed = null; }
+    if (this.landed && (this.landed.since += DT) > STUCK) { this.flips += this.landed.turns; this.events.push({ type: 'flip', turns: this.landed.turns, back: this.landed.back }); this.landed = null; }
   }
   /** Crates break against the rider and vehicle, not against each other or the ground. */
   private moving(b: Body) { return this.limbOf.has(b) || b === this.vehicle.chassis || this.vehicle.wheels.some((w) => w.body === b); }
