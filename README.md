@@ -30,7 +30,7 @@ The arrow keys do the same as WASD. The bottom of the screen says what each inpu
 - **Bathtub, trolley and soapbox:** W and S set how you sit, and you stay like that.
 - **Office chair, bathtub and soapbox racer:** little or no power of their own. They need a hill.
 
-**Steam Deck.** In desktop mode Steam turns the sticks into mouse and key presses, so the page never sees them. Add the browser to Steam as a non-Steam game, give it a gamepad layout, and start it from there. The menu says whether a gamepad has been found and shows its readings. Without one, the shoulder buttons work as Ctrl and Alt: L1 brakes and R1 is power.
+**Steam Deck.** In desktop mode Steam turns the sticks into mouse and key presses. Hold the ☰ button until the controls switch to gamepad. If the menu still finds no gamepad, the browser is not allowed to see it: browsers from the Discover store need permission once. The menu shows the command for your browser, for example `flatpak --user override --filesystem=/run/udev:ro com.google.Chrome`. Run it in Konsole, then close and reopen the browser. The menu says when a gamepad has been found and shows its readings. Without one, the shoulder buttons work as Ctrl and Alt: L1 brakes and R1 is power.
 
 Nothing rights a vehicle but the player. In the air it keeps the turn it had.
 

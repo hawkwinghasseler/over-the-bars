@@ -1,4 +1,4 @@
-import { hints, Input, type Press } from './input';
+import { hints, Input, permit, type Press } from './input';
 import ridersData from './data/riders.json';
 import vehiclesData from './data/vehicles.json';
 import { bodyPlan } from './sim/bodyplan';
@@ -49,7 +49,7 @@ function about() {
 function who() { $('who').textContent = riders[choice.rider || vehicles[choice.vehicle].rider].blurb; }
 pick.addEventListener('change', () => { choice.rider = pick.value; who(); start(); });
 $('vehicles').addEventListener('change', () => { about(); start(); }); about();
-function show(open: boolean) { playing = !open; menu.hidden = !open; $('hud').hidden = open; note.hidden = true;  if (open) menu.querySelector('button')!.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); start(); }
+function show(open: boolean) { playing = !open; menu.hidden = !open; $('hud').hidden = open; note.hidden = true;  if (open) menu.querySelector<HTMLElement>('[type=submit]')!.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); start(); }
 /** Full screen also lets the game keep Ctrl+W and Esc for itself, where the browser allows it. */
 function ride() {
   const wide = $<HTMLInputElement>('wide').checked, { keyboard } = navigator as { keyboard?: { lock(codes: string[]): Promise<void> } };
@@ -61,6 +61,10 @@ menu.addEventListener('submit', (e) => { e.preventDefault(); ride(); });
 const CAUSE: Record<CrashCause, string> = { head: 'Landed on your head', body: 'Took it in the ribs', grip: 'Shaken loose', jumped: 'Jumped clear', fell: 'Gone', missed: 'Missed the board', toppled: 'Toppled over' };
 function say(title: string, text: string, seconds = Infinity) { note.querySelector('strong')!.textContent = title; note.querySelector('span')!.textContent = text; note.hidden = false; noteUntil = performance.now() + seconds * 1000; }
 
+// Browsers from the Steam Deck's app store are shut off from gamepads until told otherwise.
+const command = permit(navigator.userAgent, 'brave' in navigator), code = $('deck').querySelector('code')!, copy = $('deck').querySelector('button')!;
+code.textContent = command; copy.addEventListener('click', () => { navigator.clipboard.writeText(command ?? '').then(() => { copy.textContent = 'Copied'; }).catch(() => { getSelection()?.selectAllChildren(code); }); });
+
 let jump = false, hinted = '', padded = '';
 const input = new Input(() => playing, (p) => {
   if (p === 'bail') jump = true;
@@ -70,7 +74,7 @@ const input = new Input(() => playing, (p) => {
 });
 /** The menu from a gamepad: up and down go from row to row, left and right along a row or through the rider list. */
 function steer(p: Press) {
-  const rows: HTMLElement[][] = [], all = [...menu.querySelectorAll<HTMLElement>('input, select, button')].filter((e) => !(e as HTMLInputElement).disabled);
+  const rows: HTMLElement[][] = [], all = [...menu.querySelectorAll<HTMLElement>('input, select, button')].filter((e) => !e.closest('details') && !(e as HTMLInputElement).disabled);
   for (const e of all) { const last = rows[rows.length - 1]; if (last?.length === 1 && (e as HTMLInputElement).name === 'vehicle' && (last[0] as HTMLInputElement).name === 'vehicle') last.push(e); else rows.push([e]); }
   let row = rows.findIndex((r) => r.includes(document.activeElement as HTMLElement)), col = Math.max(0, rows[row]?.indexOf(document.activeElement as HTMLElement) ?? 0);
   const here = rows[row]?.[col];
@@ -111,7 +115,7 @@ show(true);
 let last = performance.now(), owed = 0, manual = false;
 requestAnimationFrame(function loop(now) {
   input.poll();
-  if (!playing) { const s = input.status(); if (s !== padded) $('pad').textContent = padded = s; }
+  if (!playing) { const s = input.status(); if (s !== padded) $('pad').textContent = padded = s; $('deck').hidden = !command || input.found; }
   if (!manual) {
     owed = Math.min(0.1, owed + (now - last) / 1000); last = now;
     const dt = Math.floor(owed / DT) * DT;

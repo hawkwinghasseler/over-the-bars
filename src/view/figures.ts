@@ -34,23 +34,36 @@ class Figure {
   draw(r: WebGLRenderer, layer: number) { r.drawSkeleton(this.sk, this.pose, this.textures, { skip: (i) => this.layer[i] !== layer }); }
 }
 
+/** A rounded bar from a to b. */
+interface Solid { a: readonly [number, number] | number[]; b: readonly [number, number] | number[]; r: number }
+/** Pushes a point of hair out of the body, and lets it drag a little as it slides. */
+function keepOut(p: { x: number; y: number; px: number; py: number }, { a, b, r }: Solid, drag: number) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((p.x - a[0]) * dx + (p.y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1), ox = p.x - a[0] - dx * t, oy = p.y - a[1] - dy * t, d = Math.hypot(ox, oy) || 1;
+  if (d >= r) return;
+  p.x += (ox / d) * (r - d); p.y += (oy / d) * (r - d); p.px += (p.x - p.px) * drag; p.py += (p.y - p.py) * drag;
+}
+
 /** Hair or a cape: a chain of points dragged along by its root. For looks only; it never pushes the rider. */
 class Tail {
+  /** Hangs over the shirt, so it has to lie against the body. Anything drawn behind the body may pass behind it. */
+  readonly front: boolean;
   private names: string[] = [];
   private lengths: number[] = [];
   private pts: { x: number; y: number; px: number; py: number }[] = [];
   private rest: number[] = [];
   constructor(private f: Figure, name: string) {
+    const order = f.sk.slots.map((s) => s.name); this.front = order.indexOf(name) > order.indexOf('torso');
     for (let i = 0; f.has(`${name}_${i}`); i++) { this.names.push(`${name}_${i}`); this.lengths.push(f.sk.bones.find((b) => b.name === `${name}_${i}`)!.length ?? 60); }
   }
-  /** `stiff` pulls it back to how it was drawn, against gravity and wind. */
-  swing(dt: number, stiff: number) {
+  /** `stiff` pulls it back to how it was drawn, against gravity and wind. `solid` is what it lies against, and `chest` the way the chest faces: hair stays behind the neck, or it would hang across the face. */
+  swing(dt: number, stiff: number, floor: (x: number) => number, solid: Solid[] = [], chest = 0) {
     const { f, names, lengths } = this;
     if (!this.rest.length) { f.pose.reset(f.sk); f.pose.updateWorld(f.sk); this.rest = names.map((n) => f.placed(n).angle); return; }
     const root = f.placed(names[0]).o, last = this.pts[0];
     if (!last || Math.hypot(root[0] - last.x, root[1] - last.y) > 700) { // first frame, or back at a checkpoint
       let [x, y] = root; this.pts = [{ x, y, px: x, py: y }]; lengths.forEach((l, i) => { x += Math.cos(this.rest[i]) * l; y += Math.sin(this.rest[i]) * l; this.pts.push({ x, y, px: x, py: y }); });
     }
+    const ground = this.pts.map((p) => floor(p.x));
     const n = 4, h = Math.max(dt, 1e-4) / n, from = { x: this.pts[0].x, y: this.pts[0].y };
     for (let s = 1; s <= n && dt > 0; s++) {
       const p0 = this.pts[0]; p0.x = mix(from.x, root[0], s / n); p0.y = mix(from.y, root[1], s / n);
@@ -59,8 +72,10 @@ class Tail {
         const vx = (p.x - p.px) * Math.exp(-3.2 * h), vy = (p.y - p.py) * Math.exp(-3.2 * h), a = this.rest[i - 1], q = this.pts[i - 1], l = lengths[i - 1];
         p.px = p.x; p.py = p.y; p.x += vx + (q.x + Math.cos(a) * l - p.x) * stiff * h * h; p.y += vy - 9.8 * ART * h * h + (q.y + Math.sin(a) * l - p.y) * stiff * h * h;
       });
-      for (let k = 0; k < 6; k++) this.pts.forEach((p, i) => { if (!i) return; const q = this.pts[i - 1], dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1, e = (d - lengths[i - 1]) / d; if (i === 1) { p.x -= dx * e; p.y -= dy * e; } else { p.x -= (dx * e) / 2; p.y -= (dy * e) / 2; q.x += (dx * e) / 2; q.y += (dy * e) / 2; } });
+      for (let k = 0; k < 6; k++) this.pts.forEach((p, i) => { if (!i) return; const q = this.pts[i - 1], dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1, e = (d - lengths[i - 1]) / d; if (i === 1) { p.x -= dx * e; p.y -= dy * e; } else { p.x -= (dx * e) / 2; p.y -= (dy * e) / 2; q.x += (dx * e) / 2; q.y += (dy * e) / 2; } if (solid.length) { const o = this.pts[0], cx = Math.cos(chest), cy = Math.sin(chest), over = (p.x - o.x) * cx + (p.y - o.y) * cy; if (over > 0) { p.x -= over * cx; p.y -= over * cy; } if (k > 2) for (const c of solid) keepOut(p, c, 0.5); } if (p.y < ground[i]) { p.y = Math.min(ground[i], this.pts[0].y); p.px += (p.x - p.px) * 0.3; } });
     }
+    // The last word: nothing drawn inside the body. The drawing bends between these points, so its middle stays out too.
+    this.pts.forEach((p, i) => { if (i) for (const c of solid) keepOut(p, c, 0); p.y = Math.max(p.y, Math.min(ground[i], this.pts[0].y)); });
     let parent = f.placed(names[0]).angle - f.bone(names[0]).rotation * DEG;
     names.forEach((bone, i) => { const a = Math.atan2(this.pts[i + 1].y - this.pts[i].y, this.pts[i + 1].x - this.pts[i].x); f.turn(bone, a - parent); parent = a; });
   }
@@ -145,7 +160,9 @@ export class Figures {
     });
     f.pose.updateWorld(f.sk);
     if (!f.tails.length) return;
-    for (const t of f.tails) t.swing(Math.min(dt, 0.05), 22);
+    const k = rider.plan.size, at = (n: string) => f.placed(n).o, hips = at('torso'), shoulder = at('uarm_n'), elbow = at('farm_n'), wrist = [elbow[0] + Math.cos(a('farm_n')) * rider.plan.farm, elbow[1] + Math.sin(a('farm_n')) * rider.plan.farm];
+    const solid: Solid[] = [{ a: elbow, b: wrist, r: 62 * k }, { a: shoulder, b: elbow, r: 78 * k }, { a: hips, b: shoulder, r: 128 * k }];
+    for (const t of f.tails) t.swing(Math.min(dt, 0.05), 22, (x) => g.level.under(x / ART, o.y + 0.5) * ART + 20, t.front ? solid : [], torso - Math.PI / 2);
     f.pose.updateWorld(f.sk);
   }
 }
