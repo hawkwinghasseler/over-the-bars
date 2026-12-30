@@ -1,0 +1,10 @@
+{
+  "name": "Prize Marrows", "blurb": "Judging is at three. Do not land on anything with a rosette.",
+  "place": "garden", "sky": ["#f9e0b8", "#a5c0de"], "hills": ["#a9b980", "#7f9c66"], "ground": ["#54392c", "#8aa64f"],
+  "pieces": [["flat", 10], ["steps", 2, 2.6, 0.2], ["flat", 3], ["log", 0.14], ["flat", 4], ["pit", 0.7, 2], ["flat", 5], ["checkpoint"],
+    ["flat", 5], ["plate", 2], ["grade", 3.4, 0.3], ["plate", 1], ["grade", 1.8, 0.15882352941176472], ["gate", 1.9], ["flat", 5], ["checkpoint"],
+    ["flat", 4], ["pit", 0.8, 2], ["flat", 4], ["steps", 3, 2.4, 0.18], ["flat", 5], ["checkpoint"],
+    ["flat", 4], ["slope", 7, -1.2], ["flat", 3], ["bridge", 6, 6], ["flat", 3], ["log", 0.18], ["flat", 5], ["checkpoint"],
+    ["flat", 4], ["pit", 0.8, 2], ["flat", 4], ["bridge", 5, 5], ["flat", 5], ["checkpoint"],
+    ["flat", 4], ["steps", 2, 2.6, 0.22], ["flat", 3], ["pit", 0.8, 2], ["flat", 4], ["log", 0.16], ["flat", 5], ["finish"]]
+}

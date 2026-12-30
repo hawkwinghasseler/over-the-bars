@@ -2,7 +2,7 @@ import { AnimationState, atlasLookup, type Lookup, parseAtlas, Pose, readSkeleto
 import type { RigData } from '../sim/bodyplan';
 import type { Game } from '../sim/game';
 import { footTilt, type Rider } from '../sim/rider';
-import { ART, clamp, DEG, mix } from '../sim/units';
+import { ART, clamp, DEG, mix, wrap } from '../sim/units';
 
 const rigs = import.meta.glob<RigData>('../../assets/*.json', { eager: true, import: 'default' });
 const atlases = import.meta.glob<string>('../../assets/*.atlas', { eager: true, query: '?raw', import: 'default' });
@@ -43,6 +43,10 @@ function keepOut(p: { x: number; y: number; px: number; py: number }, { a, b, r 
   p.x += (ox / d) * (r - d); p.y += (oy / d) * (r - d); p.px += (p.x - p.px) * drag; p.py += (p.y - p.py) * drag;
 }
 
+/** The sharpest bend from one link of a tail to the next, radians: without it a braid can fold up and balance on a shoulder. */
+const KINK = 0.9;
+/** How far its first link can swing from hanging down: it may stream up and back, but not stand on end. */
+const UP = 1.7;
 /** Hair or a cape: a chain of points dragged along by its root. For looks only; it never pushes the rider. */
 class Tail {
   /** Hangs over the shirt, so it has to lie against the body. Anything drawn behind the body may pass behind it. */
@@ -51,14 +55,16 @@ class Tail {
   private lengths: number[] = [];
   private pts: { x: number; y: number; px: number; py: number }[] = [];
   private rest: number[] = [];
+  private way = 1;
   constructor(private f: Figure, name: string) {
     const order = f.sk.slots.map((s) => s.name); this.front = order.indexOf(name) > order.indexOf('torso');
     for (let i = 0; f.has(`${name}_${i}`); i++) { this.names.push(`${name}_${i}`); this.lengths.push(f.sk.bones.find((b) => b.name === `${name}_${i}`)!.length ?? 60); }
   }
   /** `stiff` pulls it back to how it was drawn, against gravity and wind. `solid` is what it lies against, and `chest` the way the chest faces: hair stays behind the neck, or it would hang across the face. */
-  swing(dt: number, stiff: number, floor: (x: number) => number, solid: Solid[] = [], chest = 0) {
+  swing(dt: number, stiff: number, floor: (x: number) => number, solid: Solid[] = [], chest = 0, way: 1 | -1 = 1) {
     const { f, names, lengths } = this;
-    if (!this.rest.length) { f.pose.reset(f.sk); f.pose.updateWorld(f.sk); this.rest = names.map((n) => f.placed(n).angle); return; }
+    if (!this.rest.length) { f.pose.reset(f.sk); f.pose.updateWorld(f.sk); this.way = 1; this.rest = names.map((n) => f.placed(n).angle); return; }
+    if (way !== this.way) { this.way = way; this.rest = this.rest.map((a) => Math.PI - a); this.pts = []; }
     const root = f.placed(names[0]).o, last = this.pts[0];
     if (!last || Math.hypot(root[0] - last.x, root[1] - last.y) > 700) { // first frame, or back at a checkpoint
       let [x, y] = root; this.pts = [{ x, y, px: x, py: y }]; lengths.forEach((l, i) => { x += Math.cos(this.rest[i]) * l; y += Math.sin(this.rest[i]) * l; this.pts.push({ x, y, px: x, py: y }); });
@@ -72,12 +78,12 @@ class Tail {
         const vx = (p.x - p.px) * Math.exp(-3.2 * h), vy = (p.y - p.py) * Math.exp(-3.2 * h), a = this.rest[i - 1], q = this.pts[i - 1], l = lengths[i - 1];
         p.px = p.x; p.py = p.y; p.x += vx + (q.x + Math.cos(a) * l - p.x) * stiff * h * h; p.y += vy - 9.8 * ART * h * h + (q.y + Math.sin(a) * l - p.y) * stiff * h * h;
       });
-      for (let k = 0; k < 6; k++) this.pts.forEach((p, i) => { if (!i) return; const q = this.pts[i - 1], dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1, e = (d - lengths[i - 1]) / d; if (i === 1) { p.x -= dx * e; p.y -= dy * e; } else { p.x -= (dx * e) / 2; p.y -= (dy * e) / 2; q.x += (dx * e) / 2; q.y += (dy * e) / 2; } if (solid.length) { const o = this.pts[0], cx = Math.cos(chest), cy = Math.sin(chest), over = (p.x - o.x) * cx + (p.y - o.y) * cy; if (over > 0) { p.x -= over * cx; p.y -= over * cy; } if (k > 2) for (const c of solid) keepOut(p, c, 0.5); } if (p.y < ground[i]) { p.y = Math.min(ground[i], this.pts[0].y); p.px += (p.x - p.px) * 0.3; } });
+      for (let k = 0; k < 6; k++) this.pts.forEach((p, i) => { if (!i) return; const q = this.pts[i - 1], dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1, e = (d - lengths[i - 1]) / d; if (i === 1) { p.x -= dx * e; p.y -= dy * e; } else { p.x -= (dx * e) / 2; p.y -= (dy * e) / 2; q.x += (dx * e) / 2; q.y += (dy * e) / 2; } if (solid.length) { const o = this.pts[0], cx = Math.cos(chest), cy = Math.sin(chest), over = (p.x - o.x) * cx + (p.y - o.y) * cy; if (over > 0) { p.x -= over * cx; p.y -= over * cy; } if (k > 2) for (const c of solid) keepOut(p, c, 0.5); } const r = this.pts[i - 2], along = r ? Math.atan2(q.y - r.y, q.x - r.x) : this.rest[0], bend = wrap(Math.atan2(p.y - q.y, p.x - q.x) - along), most = r ? KINK : UP; if (Math.abs(bend) > most) { const to = along + Math.sign(bend) * most; p.x = q.x + Math.cos(to) * lengths[i - 1]; p.y = q.y + Math.sin(to) * lengths[i - 1]; } if (p.y < ground[i]) { p.y = Math.min(ground[i], this.pts[0].y); p.px += (p.x - p.px) * 0.3; } });
     }
     // The last word: nothing drawn inside the body. The drawing bends between these points, so its middle stays out too.
     this.pts.forEach((p, i) => { if (i) for (const c of solid) keepOut(p, c, 0); p.y = Math.max(p.y, Math.min(ground[i], this.pts[0].y)); });
-    let parent = f.placed(names[0]).angle - f.bone(names[0]).rotation * DEG;
-    names.forEach((bone, i) => { const a = Math.atan2(this.pts[i + 1].y - this.pts[i].y, this.pts[i + 1].x - this.pts[i].x); f.turn(bone, a - parent); parent = a; });
+    let parent = f.placed(names[0]).angle - way * f.bone(names[0]).rotation * DEG;
+    names.forEach((bone, i) => { const a = Math.atan2(this.pts[i + 1].y - this.pts[i].y, this.pts[i + 1].x - this.pts[i].x); f.turn(bone, way * (a - parent)); parent = a; });
   }
   settle() { this.pts = []; }
 }
@@ -143,11 +149,11 @@ export class Figures {
   }
 
   private poseRider(f: Figure, g: Game, rider: Rider, dt: number) {
-    const b = rider.body, o = b.torso.getPosition(), a = (n: keyof typeof b) => b[n].getAngle(), torso = a('torso'), riding = rider.riding;
+    const b = rider.body, o = b.torso.getPosition(), way = rider.way, a = (n: keyof typeof b) => (way > 0 ? b[n].getAngle() : Math.PI - b[n].getAngle()), torso = a('torso'), riding = rider.riding;
     f.puff += clamp(g.vehicle.effort - f.puff, -dt * 0.08, dt * 0.15);
     if (f.breath) { f.breath.timeScale = 1 + f.puff * 2; f.breath.alpha = 0.5 + f.puff * 0.35; }
     f.state.update(f.sk, dt); f.state.apply(f.sk, f.pose);
-    const hip = f.bone('hip'); hip.x = o.x * ART; hip.y = o.y * ART;
+    const hip = f.bone('hip'); hip.x = o.x * ART; hip.y = o.y * ART; hip.scale_x = way; // facing left is the same figure in a mirror
     f.turn('torso', torso); f.turn('pelvis', (torso - Math.PI / 2) * 0.5); f.turn('neck', a('neck') - torso); f.turn('head', a('head') - a('neck'));
     const tilt = footTilt(rider.stance);
     (['n', 'f'] as const).forEach((s, i) => {
@@ -155,14 +161,14 @@ export class Figures {
       f.turn(`uarm_${s}`, a(`uarm_${s}`) - torso); f.turn(`farm_${s}`, a(`farm_${s}`) - a(`uarm_${s}`));
       // While riding, the foot follows the pedal or deck; off them it goes back to how it was drawn.
       const rest = rider.plan.footRest;
-      f.foot[i] = riding ? g.vehicle.chassis.getAngle() + tilt[i] - a(`shin_${s}`) : mix(f.foot[i], rest, Math.min(1, dt * 4));
+      f.foot[i] = riding ? wrap(way * g.vehicle.chassis.getAngle() + tilt[i] - a(`shin_${s}`)) : mix(f.foot[i], rest, Math.min(1, dt * 4));
       f.turn(`foot_${s}`, f.foot[i]);
     });
     f.pose.updateWorld(f.sk);
     if (!f.tails.length) return;
-    const k = rider.plan.size, at = (n: string) => f.placed(n).o, hips = at('torso'), shoulder = at('uarm_n'), elbow = at('farm_n'), wrist = [elbow[0] + Math.cos(a('farm_n')) * rider.plan.farm, elbow[1] + Math.sin(a('farm_n')) * rider.plan.farm];
+    const k = rider.plan.size, at = (n: string) => f.placed(n).o, hips = at('torso'), shoulder = at('uarm_n'), elbow = at('farm_n'), wrist = [elbow[0] + way * Math.cos(a('farm_n')) * rider.plan.farm, elbow[1] + Math.sin(a('farm_n')) * rider.plan.farm];
     const solid: Solid[] = [{ a: elbow, b: wrist, r: 62 * k }, { a: shoulder, b: elbow, r: 78 * k }, { a: hips, b: shoulder, r: 128 * k }];
-    for (const t of f.tails) t.swing(Math.min(dt, 0.05), 22, (x) => g.level.under(x / ART, o.y + 0.5) * ART + 20, t.front ? solid : [], torso - Math.PI / 2);
+    for (const t of f.tails) t.swing(Math.min(dt, 0.05), 22, (x) => g.level.under(x / ART, o.y + 0.5) * ART + 20, t.front ? solid : [], way > 0 ? torso - Math.PI / 2 : 1.5 * Math.PI - torso, way);
     f.pose.updateWorld(f.sk);
   }
 }

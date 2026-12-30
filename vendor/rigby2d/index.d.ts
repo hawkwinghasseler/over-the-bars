@@ -1,5 +1,5 @@
 export interface Skeleton { bones: { name: string; length?: number }[]; slots: { name: string }[] }
-export interface LocalTransform { x: number; y: number; rotation: number }
+export interface LocalTransform { x: number; y: number; rotation: number; scale_x: number; scale_y: number }
 export interface Track { alpha: number; timeScale: number }
 export type Lookup = (name: string) => unknown;
 export function parseAtlas(text: string): { pages: { name: string; pma?: boolean }[] };

@@ -1,5 +1,6 @@
 import { type Controls, REST } from '../src/sim/types';
 import type { Game } from '../src/sim/game';
+import type { Meant } from './helpers';
 import { clamp } from '../src/sim/units';
 
 /**
@@ -28,8 +29,8 @@ export function clumsy(seed: number, plan: (g: Game) => Controls, delay = 0.12) 
   let n = seed * 7919 + 1; const chance = () => (n = (n * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) chance();
   const seen: Controls[] = [], owed = { throttle: 0, brake: 0, lean: 0 }, key = { ...owed }, wait = { ...owed }; let late = delay, slip = 0, hopping = 0, stance = 0, was = 0;
   return (g: Game): Controls => {
-    const p = plan(g), turning = g.vehicle.chassis.getAngularVelocity(); // leaves small wobbles alone, and allows for how far it will have turned by the time the key goes down
-    seen.push({ ...p, lean: p.stance < 0 ? p.lean : !g.rider.aloft && Math.abs(p.lean) > (!g.vehicle.wheels.some((w) => g.vehicle.onGround(w)) ? 0.15 : g.vehicle.spec.grip ? 0.5 : 0.9) ? clamp(p.lean + turning * 2.5 * late, -1, 1) : 0 }); if (seen.length > 120) seen.shift(); const at = (s: number) => seen[Math.max(0, seen.length - 1 - Math.round(s * 120))];
+    const p: Meant = plan(g), turning = g.vehicle.chassis.getAngularVelocity(); // leaves small wobbles alone, and allows for how far it will have turned by the time the key goes down
+    seen.push({ ...p, lean: p.stance < 0 || p.meant ? p.lean : !g.rider.aloft && Math.abs(p.lean) > (!g.vehicle.wheels.some((w) => g.vehicle.onGround(w)) ? 0.15 : g.vehicle.spec.grip ? 0.5 : 0.9) ? clamp(p.lean + turning * 2.5 * late, -1, 1) : 0 }); if (seen.length > 120) seen.shift(); const at = (s: number) => seen[Math.max(0, seen.length - 1 - Math.round(s * 120))];
     if (chance() < 0.02) late = delay * (0.67 + chance() * 0.67);
     const now = at(slip), c = at(late); if (now.stance !== was) { slip = chance() * 0.05; was = now.stance; } hopping = now.stance < 0 ? 0.2 : hopping - 1 / 120; stance = Math.abs(now.stance) > 0.25 ? Math.sign(now.stance) : 0;
     for (const k of ['throttle', 'brake', 'lean'] as const) {

@@ -73,11 +73,23 @@ export class Game {
     const x = this.level.checkpoints[this.checkpoint], w = this.vehicleSpec.wheels;
     const drop = Math.max(...w.map((q) => q.radius - q.at[1])) / ART, ground = Math.max(...w.map((q) => this.level.heightAt(x + q.at[0] / ART)));
     this.vehicle = new Vehicle(this.world, this.vehicleSpec, [x, ground + drop + 0.02]);
+    this.board(); this.turned = 0; this.landed = null; this.cause = null; this.knock = null; this.thrown = 0; this.lying = 0;
+  }
+  /** Puts the crew on the vehicle, facing the way it is set to go. */
+  private board() {
     this.riders = this.crew.map((c, i) => new Rider(this.world, c.spec, c.plan, this.vehicle, i ? this.vehicleSpec.crew![i - 1] : this.vehicleSpec));
     this.limbOf = new Map(this.riders.flatMap((r) => LIMBS.map((l) => [r.body[l], { part: l, who: r.spec, rider: r }] as const)));
     const all = [this.vehicle.chassis, ...this.vehicle.wheels.map((q) => q.body), ...this.limbOf.keys()];
     this.vehicle.load = () => { let x = 0, y = 0, vx = 0, vy = 0, mass = 0; for (const b of all) { const k = b.getMass(), p = b.getWorldCenter(), v = b.getLinearVelocity(); mass += k; x += p.x * k; y += p.y * k; vx += v.x * k; vy += v.y * k; } x /= mass; y /= mass; vx /= mass; vy /= mass; let turn = 0, inertia = 0; for (const b of all) { const k = b.getMass(), p = b.getWorldCenter(), v = b.getLinearVelocity(), i = b.getInertia() - k * b.getLocalCenter().lengthSquared(), dx = p.x - x, dy = p.y - y; turn += k * (dx * (v.y - vy) - dy * (v.x - vx)) + i * b.getAngularVelocity(); inertia += k * (dx * dx + dy * dy) + i; } return { x, y, vx, vy, mass, spin: turn / inertia }; };
-    this.turned = 0; this.landed = null; this.cause = null; this.knock = null; this.thrown = 0; this.lying = 0;
+  }
+
+  /** The rider hops round to face the other way, still moving with the board. */
+  private turnRound() {
+    const v = this.vehicle, { chassis } = v; v.turning = false;
+    if (!this.rider.riding || this.rider.aloft || Math.abs(Math.sin(chassis.getAngle())) > 0.5) return;
+    for (const r of this.riders) for (const l of LIMBS) this.world.destroyBody(r.body[l]);
+    v.way = v.way > 0 ? -1 : 1; this.board();
+    for (const r of this.riders) for (const l of LIMBS) { r.body[l].setLinearVelocity(chassis.getLinearVelocityFromWorldPoint(r.body[l].getWorldCenter())); r.body[l].setAngularVelocity(chassis.getAngularVelocity()); }
   }
 
   /** The point the camera and the course care about. */
@@ -92,7 +104,7 @@ export class Game {
 
   step(input: Controls) {
     const c = this.rider.riding && !this.finished ? this.vehicle.settle(input, DT) : { ...REST, brake: this.finished ? 1 : 0 };
-    this.vehicle.parked = this.finished; this.vehicle.step(c, DT); for (const r of this.riders) r.step(c, DT);
+    this.vehicle.parked = this.finished; this.vehicle.step(c, DT); if (this.vehicle.turning) this.turnRound(); for (const r of this.riders) r.step(c, DT);
     this.level.step(DT); this.world.step(DT, 20, 14);
     if (!this.finished) this.time += DT;
     if (c.eject) this.crash('jumped');
@@ -117,9 +129,9 @@ export class Game {
   /** Counts whole turns made in the air, once the wheels are down again and the rider is still on. */
   private somersault() {
     if (!this.vehicle.wheels.some((w) => this.vehicle.onGround(w))) { this.turned += this.vehicle.chassis.getAngularVelocity() * DT; if (this.landed) this.landed.since = 0; return; }
-    const turns = Math.floor(Math.abs(this.turned) / (2 * Math.PI) + 1 - FLIP), back = this.turned > 0; this.turned = 0;
+    const turns = Math.floor(Math.abs(this.turned) / (2 * Math.PI) + 1 - FLIP), back = this.turned * this.vehicle.way > 0; this.turned = 0;
     if (turns) this.landed = { turns: turns + (this.landed?.back === back ? this.landed.turns : 0), back, since: 0 };
-    if (this.landed && (this.landed.since += DT) > STUCK) { this.flips += this.landed.turns; this.events.push({ type: 'flip', turns: this.landed.turns, back: this.landed.back }); this.landed = null; }
+    if (this.landed && (this.landed.since += DT) > STUCK) { this.flips += this.landed.turns; this.level.unlock(this.focus.x, true); this.events.push({ type: 'flip', turns: this.landed.turns, back: this.landed.back }); this.landed = null; }
   }
   /** Crates break against the rider and vehicle, not against each other or the ground. */
   private moving(b: Body) { return this.limbOf.has(b) || b === this.vehicle.chassis || this.vehicle.wheels.some((w) => w.body === b); }

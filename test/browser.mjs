@@ -32,6 +32,7 @@ try {
   await page.getByText('Shopping trolley', { exact: true }).click(); if (!(await page.locator('#rider').isDisabled())) problems.push('The trolley offers other riders');
   await page.getByText('Skateboard', { exact: true }).click(); await page.locator('#rider').selectOption('gran'); await page.waitForTimeout(400); await page.screenshot({ path: 'test/shots/menu-swapped.png' });
   if ((await page.evaluate(() => window.play.game.rider.spec.name)) !== 'Nana Bounce') problems.push('Swapping the rider did nothing');
+  await page.locator('#level').selectOption('tears'); if ((await course()) !== 'tears,tears,Board to Tears') problems.push(`Choosing a harder course gave ${await course()}`); await page.screenshot({ path: 'test/shots/menu-harder.png' });
   const only = process.argv[2]?.split(',');
   // Every course draws from end to end, with nothing that hangs or fails.
   for (const name of await page.evaluate(() => [...document.querySelectorAll('#level option')].map((o) => o.value))) {
@@ -51,6 +52,18 @@ try {
     await page.evaluate(() => { const { play } = window; play.ride(); });
     await page.evaluate(() => { const { play } = window, go = (n, c) => { for (let i = 0; i < n; i++) play.frame(1 / 60, { throttle: 0, brake: 0, lean: 0, stance: 0, eject: false, ...c }); }; go(100, { throttle: 1 }); go(1, { eject: true }); go(6, {}); });
     for (let i = 0; i < 3; i++) { await page.evaluate(() => { for (let i = 0; i < 22; i++) window.play.frame(1 / 60, { throttle: 0, brake: 0, lean: 0, stance: 0, eject: false }); }); await page.screenshot({ path: `test/shots/${vehicle}-spill${i}.png` }); }
+  }
+  // The new tricks, each held for a picture: turned round, up on the tail, on a railing, a gate half open and a hatch on its way down.
+  if (!only) for (const [name, vehicle, level, from, until] of [['turned', 'skateboard', 'skatepark', 0, 'way'], ['tail', 'skateboard', 'skatepark', 0, 'tail'], ['grind', 'skateboard', 'tears', 1, 'grind'], ['gate', 'bicycle', 'muck', 1, 'gate'], ['hatch', 'motorbike', 'jury', 3, 'hatch'], ['flipgate', 'motorbike', 'jury', 4, 'flip']]) {
+    const ok = await page.evaluate(async ([vehicle, level, from, until]) => {
+      const { play } = window, { pilot } = await import('/test/helpers.ts'); play.choice.rider = ''; play.choice.vehicle = vehicle; play.choice.level = level; play.ride(); const g = play.game, rest = { throttle: 0, brake: 0, lean: 0, stance: 0, eject: false }; if (from) { g.checkpoint = from; g.respawn(); }
+      const go = (n, c) => { for (let i = 0; i < n; i++) play.frame(1 / 60, { ...rest, ...c }); }, near = (kind) => g.level.props.filter((p) => p.kind === kind && p.home.x > g.level.checkpoints[from] && p.home.x < g.level.checkpoints[from + 1])[0]; go(60, {});
+      if (until === 'way') { go(30, { brake: 1 }); go(45, { throttle: 1 }); return g.vehicle.way < 0 && g.rider.riding; }
+      if (until === 'tail') { go(150, { lean: -1 }); return g.vehicle.perched === 1 && g.rider.riding; }
+      const p = near({ grind: 'rail', gate: 'gate', hatch: 'hatch', flip: 'gate' }[until]);
+      for (let i = 0; i < 60 * 60 && g.rider.riding; i++) { play.frame(1 / 60, pilot(g, until === 'flip' ? 11 : 5)); if (until === 'grind' ? Math.abs(g.focus.x - p.home.x) < 0.3 : until === 'flip' ? p.home.x - g.focus.x < 5 : p.open) { go(until === 'grind' || until === 'flip' ? 0 : 12, {}); return true; } } return false;
+    }, [vehicle, level, from, until]);
+    if (!ok) problems.push(`No picture of the ${name}`); await page.waitForTimeout(400); await page.evaluate(() => window.play.frame(0, { throttle: 0, brake: 0, lean: 0, stance: 0, eject: false })); await page.screenshot({ path: `test/shots/trick-${name}.png` });
   }
 } finally { await browser.close(); await server.close(); }
 if (problems.length) { console.error('PROBLEMS', problems); process.exit(1); }

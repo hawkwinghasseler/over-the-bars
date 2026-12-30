@@ -19,9 +19,9 @@ export function pace(g: Game, usual: number) {
   const room = edge < 0 ? Infinity : points[edge].x - x; return room > 2.5 ? usual : room > 0.7 ? 0.8 : 2.6;
 }
 /** Tips a pogo stick so that it comes down where the next bounce needs it, stops the turning again, and pushes off every time. */
-function bouncer(g: Game): Controls {
+function bouncer(g: Game, speed = pace(g, 1.5)): Controls {
   const v = g.vehicle, w = v.wheels[0], o = w.body.getPosition(), l = v.load();
-  const off = Math.atan2(l.x - o.x, l.y - o.y) + (l.vx - pace(g, 1.5)) * 0.05 + l.vx * 0.07;
+  const off = Math.atan2(l.x - o.x, l.y - o.y) + (l.vx - speed) * 0.05 + l.vx * 0.07;
   return { ...REST, lean: clamp(-off * 2 + v.chassis.getAngularVelocity() * 0.4, -1, 1), stance: !v.onGround(w) && l.vy < 0.5 ? -1 : 0 };
 }
 /** Keeps a unicycle under its rider, leaning into the speed it wants. */
@@ -30,16 +30,79 @@ function balancer(g: Game, target: number, slope: number): Controls {
   const want = clamp((target - l.vx) * 0.05, -0.14, 0.14) + slope * 0.3, off = Math.atan2(l.x - o.x, h) + ((l.vx - v.x) / h) * 0.2 - want, push = clamp(off * 7 + slope * 2, -1, 1);
   return { ...REST, throttle: Math.max(0, push), brake: Math.max(0, -push), lean: clamp(-off * 5, -1, 1) };
 }
+/** `meant`: leaning on purpose, for a trick, and not to correct something. */
+export type Meant = Controls & { meant?: boolean };
+/** Which way to go: back to a plate that was passed without touching it, and back off a deck whose hatch has just opened; otherwise on. */
+export function heading(g: Game): 1 | -1 {
+  const { x, y } = g.vehicle.chassis.getPosition(), from = g.level.checkpoints[g.checkpoint], to = g.level.checkpoints[g.checkpoint + 1] ?? g.level.finish, here = g.level.props.filter((p) => p.home.x >= from && p.home.x <= to);
+  return here.some((p) => (p.kind === 'hatch' && p.open) || (p.kind === 'plate' && !p.up && !p.open && g.level.live(p) && x > p.home.x + 0.3 && Math.abs(p.home.y - y) < 3)) ? -1 : 1;
+}
+/** Going back: under power where there is a reverse, turned round on a board, and otherwise just rolling. */
+function retreat(g: Game): Controls {
+  const v = g.vehicle, { engine, thrust } = { engine: v.spec.engine, thrust: v.spec.engine.thrust }, { x } = v.chassis.getPosition(), l = v.load(), reach = v.wheels[0].body.getPosition().y + 0.4, hatch = g.level.props.find((p) => p.kind === 'hatch' && p.open), bed = (q: number) => { const d = hatch ? q - hatch.body.getPosition().x : 9; return Math.max(g.level.under(q, reach), hatch && Math.abs(d) < hatch.w / 2 ? hatch.body.getPosition().y + d * Math.tan(hatch.body.getAngle()) : -Infinity); };
+  const air = !v.wheels.some((w) => v.onGround(w)), slope = Math.atan2(bed(x + 0.3) - bed(x - 0.7), 1), tilt = wrap(v.chassis.getAngle() - clamp(slope, -0.6, 0.6)), lean = clamp(tilt * 2.5 + v.chassis.getAngularVelocity() * 0.6, -1, 1), c = { ...REST, lean: Math.abs(lean) > 0.15 ? lean : 0 };
+  if (thrust) { const turn = (l.vx < -2 ? -0.6 : -Math.PI) - v.aim; return { ...c, throttle: clamp(turn * 8, 0, 1), brake: clamp(-turn * 8, 0, 1) }; }
+  if (engine.reverse) return { ...c, brake: air ? 0 : 1 };
+  if (v.spec.turns) return v.way > 0 ? { ...c, brake: Math.abs(l.vx) < 0.4 && !air ? 1 : 0 } : { ...c, throttle: l.vx > -2 && !air && v.stroke < 0.5 ? 1 : 0, brake: l.vx < -2.6 && !air ? 0.5 : 0 };
+  return { ...c, brake: l.vx < -2.2 && !air ? 0.6 : 0 };
+}
+/** On a skateboard: creeps up to the lip of a steep ramp on the tail and drops in. Null when there is no such thing to do. */
+function dropIn(g: Game): Controls | null {
+  const v = g.vehicle, { points } = g.level, w = v.wheels[0].body.getPosition().x, { x } = v.chassis.getPosition(); if (!v.spec.tail) return null;
+  const lip = points.find((p, i) => p.x > w - 0.25 && p.x < x + 9 && points[i + 1]?.x - p.x > 0.1 && points[i + 1].x - p.x < 0.6 && points[i + 1].y - p.y < -0.75 * (points[i + 1].x - p.x) && Math.abs(points[i - 1].y - p.y) < 0.05); if (!lip) return null;
+  const room = lip.x - x, up = v.chassis.getAngle() > 0.4;
+  if (w > lip.x - 0.1) return v.chassis.getAngle() > 0.3 ? { ...REST, lean: 1 } : null;
+  if (v.perched || (room < 1.5 && Math.abs(v.speed) < 0.4)) return { ...REST, lean: -1, throttle: v.perched === 1 && up ? 1 : 0 };
+  return { ...REST, throttle: room > 2.5 && v.speed < Math.min(4, room * 0.4) && v.stroke < 0.5 ? 1 : 0, brake: clamp((v.speed - Math.sqrt(Math.max(0, room - 1.1) * 1.6)) * 2, 0, 1) };
+}
+/** The next railing: short ones are jumped alone, long ones ridden. */
+function railing(g: Game): Controls | null {
+  const v = g.vehicle, { x, y } = v.chassis.getPosition(), vx = Math.max(1, v.speed), rail = g.level.props.find((p) => p.kind === 'rail' && x < p.home.x + (p.w / 2) * Math.cos(p.home.a) && x > p.home.x - p.w / 2 - vx); if (!rail || !v.spec.grinds) return null;
+  const start = rail.home.x - (rail.w / 2) * Math.cos(rail.home.a), long = rail.w > 1.5, d = (start - x - (long ? 0.4 : 0)) / vx, off = long ? 0.3 : 0.32;
+  if (long && d < 0) { const tilt = wrap(v.chassis.getAngle() - rail.home.a); return y > rail.home.y + (x - rail.home.x) * Math.tan(rail.home.a) ? { ...REST, lean: Math.abs(tilt) > 0.2 ? clamp(tilt * 2 + v.chassis.getAngularVelocity() * 0.5, -1, 1) : 0 } : null; }
+  if ((!long && !v.spec.hop?.free) || d < -0.1 || d > off + 0.35) return null;
+  return { ...REST, stance: d > off ? -1 : 0, lean: long && d < off + 0.06 && d > off - 0.08 ? -1 : 0 };
+}
+/** What `person` should aim for on a pogo stick or unicycle: the usual speed, slower towards a closed gate, and back for a plate. */
+export const aim = (usual: number) => (g: Game) => {
+  if (heading(g) < 0) return -usual * 0.7; const { x } = g.vehicle.chassis.getPosition(), shut = g.level.props.find((p) => p.kind === 'gate' && !p.open && p.home.x > x && p.home.x < x + 3);
+  return shut ? Math.min(usual, 1) : g.vehicle.spec.engine.pogo ? pace(g, usual) : usual;
+};
+/** Turns over backwards wherever there is air enough for it, and lands it. */
+export function flipper(plan: (g: Game) => Controls): (g: Game) => Controls {
+  let turned = 0, up = 0, before = -1;
+  return (g) => { if (before < 0) before = g.flips;
+    const { chassis, wheels } = g.vehicle, v = chassis.getLinearVelocity(), p = chassis.getPosition(), spin = chassis.getAngularVelocity(); if (g.flips > before || wheels.some((w) => g.vehicle.onGround(w))) { turned = up = 0; return plan(g); }
+    turned += Math.abs(spin) / 120; up += 1 / 120; const drop = Math.max(0, p.y - g.level.under(p.x + v.x * 0.5, p.y) - 0.4), left = (v.y + Math.sqrt(v.y * v.y + 19.6 * drop)) / 9.8, togo = 2 * Math.PI - turned;
+    if (up < 0.1 && left < 1) turned = 99; if (turned > 50) return plan(g); // too little air
+    return { ...REST, lean: togo > (spin * spin) / 20 + 0.1 ? (Math.abs(spin) < (togo / Math.max(0.15, left)) * 1.1 ? -1 : 0) : Math.abs(spin) > 0.6 ? Math.sign(spin) : 0, meant: true } as Meant;
+  };
+}
+/** The same rider, who backs off for a longer run-up when something is too steep, on anything with a reverse. */
+export function stubborn(plan: (g: Game) => Controls, fast = 13): (g: Game) => Controls {
+  let x = -99, since = 0, back = 0, rush = 0;
+  return (g) => {
+    const c = plan(g), p = g.vehicle.chassis.getPosition().x, t = g.time; if (!g.vehicle.spec.engine.reverse) return c;
+    if (t < back) return { ...retreat(g) }; if (p > x + 0.4 || heading(g) < 0 || p < x - 3) { x = p; since = t; }
+    if (t - since > 2.5) { back = t + 2.6; rush = back + 4; since = back + 3; x = -99; } return t < rush ? pilot(g, fast) : c;
+  };
+}
 /** A steady, unimaginative rider: holds a speed and keeps the wheels in line with the ground ahead. */
 export function pilot(g: Game, target: number): Controls {
-  if (g.vehicle.spec.engine.pogo) return bouncer(g);
+  const back = heading(g) < 0; if (g.vehicle.spec.engine.pogo) return bouncer(g, back ? -1.2 : undefined);
+  if (g.vehicle.spec.engine.unicycle && back && g.vehicle.onGround(g.vehicle.wheels[0])) return balancer(g, -2, 0);
+  if (back) return retreat(g); if (g.vehicle.way < 0) return { ...REST, brake: 1 };
+  const trick = dropIn(g) ?? railing(g); if (trick) return { ...trick, meant: true } as Meant;
+  // A closed gate: slow down for it.
+  const shut = g.level.props.find((p) => p.kind === 'gate' && !p.open && !p.flip && p.home.x > g.vehicle.chassis.getPosition().x && p.home.x < g.vehicle.chassis.getPosition().x + 14);
+  if (shut) target = Math.min(target, Math.sqrt(Math.max(0.3, shut.home.x - g.vehicle.chassis.getPosition().x - 1.6) * (g.vehicle.spec.brake > 30 ? 3 : 1.6)) + 0.2);
   const { x } = g.vehicle.chassis.getPosition(), v = g.vehicle.chassis.getLinearVelocity(), ahead = Math.max(0.6, v.x * 0.35);
   // The surface a wheel would meet: the ground, or the planks of a bridge or seesaw over it.
   const reach = g.vehicle.wheels[0].body.getPosition().y + 0.4, flying = !g.vehicle.wheels.some((w) => g.vehicle.onGround(w));
   // About to come down on a raised road, or fast enough to reach one that starts level with this: look at that, not at the way underneath.
   const deck = g.level.routes.map((r) => r.top[0]).find((p) => { const t = (p.x - x) / Math.max(1, v.x); return t > 0 && t < 1.2 && (flying ? reach - 0.6 + v.y * t - 4.9 * t * t > p.y : v.x > 5.5 && p.y < reach - 0.3); });
   const bed = (q: number) => Math.max(g.level.under(q, reach), deck && q < deck.x ? deck.y : -Infinity);
-  const h = (q: number) => g.level.props.reduce((top, p) => { const c = p.body.getPosition(), d = q - c.x; return ['plank', 'ramp', 'rotten', 'ferry'].includes(p.kind) && Math.abs(d) < p.w / 2 ? Math.max(top, c.y + p.h / 2 + d * Math.tan(p.body.getAngle())) : top; }, bed(q));
+  const h = (q: number) => g.level.props.reduce((top, p) => { const c = p.body.getPosition(), d = q - c.x; return ['plank', 'ramp', 'rotten', 'ferry', 'hatch'].includes(p.kind) && !p.open && Math.abs(d) < p.w / 2 ? Math.max(top, c.y + p.h / 2 + d * Math.tan(p.body.getAngle())) : top; }, bed(q));
   const slope = Math.atan2(h(x + ahead + 0.5) - h(x + ahead - 0.5), 1);
   const air = !g.vehicle.wheels.some((w) => g.vehicle.onGround(w)), tilt = wrap(g.vehicle.chassis.getAngle() - clamp(slope, -0.6, 0.6)), spin = g.vehicle.chassis.getAngularVelocity();
   // A ferry: stop at the edge until it comes, ride it standing still, and roll off at the other side.
@@ -66,6 +129,7 @@ export function pilot(g: Game, target: number): Controls {
   }
   // No jumping: lean back to lift the front wheel onto it.
   if (!hop && engine.power && g.vehicle.wheels[0].spec.radius < 135 && !air && near(v.x * 0.27)) tip = -1;
+  if (engine.torque > 250 && !engine.unicycle && !air && near(Math.max(1.6, v.x * 0.45))) tip = g.vehicle.chassis.getAngle() < 0.35 ? -1 : 0;
   if (prop(v.x * (g.vehicle.spec.holds ? 1.3 : 0.5), 'sign') || g.level.props.some((p) => p.kind === 'sign' && Math.abs(p.home.x - x) < 0.8)) stance = -1; // duck
   if (engine.thrust) { // the jet lifts the front over things, then the back, and otherwise just pushes
     const nose = g.vehicle.chassis.getAngle() - slope; let throttle = 0, brake = clamp(v.x - target, 0, 1);
@@ -74,7 +138,7 @@ export function pilot(g: Game, target: number): Controls {
     return { ...REST, stance: stance || 0.2, throttle: clamp(turn * 8, 0, 1), brake: clamp(-turn * 8, 0, 1), lean: tip || 0.001 };
   }
   const go = !air && !looping && v.x < target && !(engine.kick && g.vehicle.stroke >= 0.5);
-  return { ...REST, stance, throttle: go ? 1 : 0, brake: air ? 0 : clamp((v.x - target - 0.5) * 0.5, 0, 1), lean: tip };
+  return { ...REST, stance, throttle: go ? 1 : 0, brake: air ? 0 : clamp((v.x - target - (shut ? 0.1 : 0.5)) * 0.5, 0, 1), lean: tip };
 }
 
 export const SPEEDS = [7, 5, 9, 11, 4, 6, 8, 13, 3];
@@ -97,3 +161,19 @@ export function wholeRide(level: LevelSpec, vehicle: keyof typeof VEHICLES, driv
   }
   return n;
 }
+
+export const COURSES = Object.fromEntries(Object.entries(import.meta.glob<LevelSpec>('../src/data/levels/*.json', { eager: true, import: 'default' })).map(([k, v]) => [k.replace(/.*\/|\.json/g, ''), v]));
+export const ends = (level: LevelSpec) => level.pieces.filter((p) => p[0] === 'checkpoint' || p[0] === 'finish');
+export const seconds = (n: number) => Math.round(n * 120);
+export const flat = course(['flat', 300], ['finish']);
+/** Gives everything aboard a running start from x. */
+export function launch(g: Game, speed = 7, x = 9) {
+  const dx = x - g.focus.x; g.step({ ...REST, brake: 0.001 });
+  for (let b = g.world.getBodyList(); b; b = b.getNext()) if (b.isDynamic()) { const p = b.getPosition(); b.setTransform({ x: p.x + dx, y: p.y }, b.getAngle()); b.setLinearVelocity({ x: speed, y: 0 }); }
+  for (const w of g.vehicle.wheels) w.body.setAngularVelocity((-speed * ART) / w.spec.radius);
+  if (x === 9) while (g.focus.x < 12) g.step(REST);
+}
+/** Holds the controls for n seconds. Foot power is pumped: one press for each kick. */
+export const hold = (g: Game, n: number, c: Partial<Controls>) => { for (let i = 0; i < seconds(n); i++) g.step({ ...REST, ...c, throttle: g.vehicle.spec.engine.kick && g.vehicle.stroke >= 0.5 ? 0 : (c.throttle ?? 0) }); };
+/** How far the lowest wheel is off the ground. */
+export const lowest = (g: Game) => Math.min(...g.vehicle.wheels.map((w) => w.body.getPosition().y - w.spec.radius / ART));

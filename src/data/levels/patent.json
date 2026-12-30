@@ -1,0 +1,8 @@
+{
+  "name": "Patently Unsafe", "blurb": "The Society has asked for a demonstration. The Society is seated well back.",
+  "place": "victorian", "sky": ["#eecb98", "#a08c84"], "hills": ["#a08e7e", "#7c6f69"], "ground": ["#4d3f3b", "#998672"],
+  "pieces": [["flat", 12], ["log", 0.25], ["flat", 6], ["log", 0.25], ["flat", 6], ["steps", 3, 4.4, 0.22], ["flat", 6], ["slope", 12, -4], ["flat", 3], ["log", 0.25], ["flat", 10], ["checkpoint"],
+    ["flat", 8], ["plate", 2], ["grade", 8, 1], ["plate", 1], ["grade", 2.4, 0.3], ["gate", 1.9], ["flat", 6], ["bridge", 12, 12], ["flat", 5], ["steps", 2, 4, 0.24], ["flat", 6], ["checkpoint"],
+    ["flat", 5], ["slope", 14, -4.8], ["flat", 2], ["bumps", 4, 4, 0.7], ["flat", 5], ["pit", 0.5, 2], ["flat", 3], ["pit", 0.5, 2], ["flat", 8], ["crates", 3, 2, 0.35], ["flat", 10], ["checkpoint"],
+    ["flat", 5], ["rotten", 9, 9], ["flat", 5], ["grade", 12, 3.4], ["flat", 4], ["slope", 14, -5.2], ["flat", 3], ["hill", 6, 1.2], ["flat", 4], ["log", 0.28], ["flat", 3], ["log", 0.24], ["flat", 12], ["finish"]]
+}

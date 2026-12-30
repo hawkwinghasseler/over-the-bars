@@ -20,6 +20,12 @@ export function springJoint(j: WheelJoint, stiffness: number, damping: number) {
 
 /** How much faster than the vehicle a powered wheel can spin in the air, m/s. */
 const SPIN = 4;
+/** Grip of the tail of a board, which stops it when it is stood on. */
+const TAIL_DRAG = 1.2;
+/** How fast a rider can shuffle along on the tail, m/s. */
+const SHUFFLE = 0.35;
+/** Seconds at a standstill before the brake becomes reverse, so that stopping on a slope does not send you backwards. */
+const PAUSE = 0.25;
 
 export class Vehicle {
   readonly chassis: Body;
@@ -53,6 +59,8 @@ export class Vehicle {
   empty = false;
   /** The rider has come off for good: it only rolls and falls from here. */
   loose = false;
+  /** Seconds the brake has been held at a standstill. After a moment that means backwards. */
+  private halted = 0;
   /** Past the finish: engines off. */
   parked = false;
   /** Someone holds it upright at the start until the player does something. */
@@ -73,13 +81,13 @@ export class Vehicle {
   private armed = true;
 
   constructor(world: World, readonly spec: VehicleSpec, at: P) {
-    const filter = { filterCategoryBits: HIT.vehicle, filterMaskBits: HIT.ground | HIT.prop | HIT.rider };
+    const filter = { filterCategoryBits: HIT.vehicle, filterMaskBits: HIT.ground | HIT.prop | HIT.rider | HIT.rail };
     this.chassis = world.createDynamicBody({ position: { x: at[0], y: at[1] }, angularDamping: 0.3 });
-    for (const poly of spec.hull) this.chassis.createFixture({ shape: new PolygonShape(poly.map(m)), density: 1, friction: 0.4, restitution: 0.1, ...filter });
+    for (const poly of spec.hull) this.chassis.createFixture({ shape: new PolygonShape(poly.map(m)), density: 1, friction: spec.tail && poly.some((q) => Math.abs(q[0]) >= Math.abs(spec.tail![0])) ? TAIL_DRAG : 0.4, restitution: 0.1, ...filter });
     setMass(this.chassis, spec.mass);
     this.wheels = spec.wheels.map((w) => {
       const c = m(w.at), body = world.createDynamicBody({ position: { x: at[0] + c.x, y: at[1] + c.y }, angularDamping: 0.05, bullet: true });
-      body.createFixture({ shape: new CircleShape(w.radius / ART), density: 1, friction: w.grip, restitution: 0.05, ...filter });
+      body.createFixture({ shape: new CircleShape(w.radius / ART), density: 1, friction: w.grip, restitution: 0.05, ...filter, filterMaskBits: filter.filterMaskBits & (spec.grinds ? ~HIT.rail : ~0) });
       setMass(body, w.mass);
       const joint = new WheelJoint({ enableMotor: true, motorSpeed: 0, maxMotorTorque: 0, frequencyHz: 10, dampingRatio: 0.7 }, this.chassis, body, body.getPosition(), { x: 0, y: 1 });
       world.createJoint(joint);
@@ -87,7 +95,16 @@ export class Vehicle {
     });
   }
 
-  /** Forward speed along the ground, m/s. */
+  /** 1 when the rider faces right, -1 left. Only boards can be turned round on. */
+  way: 1 | -1 = 1;
+  /** 0..1: the rider is standing on the tail, and has stopped pressing it down. */
+  perched = 0;
+  /** The rider wants to face the other way: the game sees to it. */
+  turning = false;
+
+  /** Speed the way the rider faces, m/s. */
+  get going() { return this.way * this.speed; }
+  /** Speed along the ground to the right, m/s. */
   get speed() { return this.chassis.getLinearVelocity().x * Math.cos(this.chassis.getAngle()) + this.chassis.getLinearVelocity().y * Math.sin(this.chassis.getAngle()); }
 
   /** Height of the ground below the deck, in art units, with the wheels at rest. */
@@ -102,7 +119,7 @@ export class Vehicle {
     const pressed = c.throttle > 0.05, grounded = this.wheels.some((w) => this.onGround(w));
     if (pressed && !this.wasPressed) this.asked = 0.3; else this.asked -= dt; // a press just before landing or mid-stroke still counts
     this.wasPressed = pressed;
-    if (this.asked > 0 && this.kicking === 0 && grounded && !this.empty && c.stance > -0.5) { this.asked = 0; this.stroke = 0; this.pull = 0; this.kicking = 0.01; }
+    if (this.asked > 0 && this.kicking === 0 && grounded && !this.empty && !this.perched && c.stance > -0.5) { this.asked = 0; this.stroke = 0; this.pull = 0; this.kicking = 0.01; }
     if (this.kicking === 0) return;
     if (c.stance < -0.5 || this.empty) { this.kicking = Math.max(0, this.kicking - dt * 14); if (!this.kicking) this.stroke = 0; return; } // crouching brings the foot straight back on
     if (this.stroke < 0.5) {
@@ -110,7 +127,7 @@ export class Vehicle {
       this.stroke += (dt / kick.time) * 0.5;
       if ((!c.analog && !pressed && this.kicking === 1) || !grounded) this.stroke = Math.max(this.stroke, 1 - this.stroke); // foot up, and back the way it came
       // A slow kick is a hard one: there is time to lean into it.
-      else if (this.stroke < 0.5 && this.speed < this.spec.engine.topSpeed) { this.push = this.pull * kick.force * (1 + 0.6 * clamp(1 - this.speed / 5, 0, 1)) * Math.sin(this.stroke * 2 * Math.PI) * this.kicking; this.effort = this.pull; }
+      else if (this.stroke < 0.5 && this.going < this.spec.engine.topSpeed) { this.push = this.pull * kick.force * (1 + 0.6 * clamp(1 - this.going / 5, 0, 1)) * Math.sin(this.stroke * 2 * Math.PI) * this.kicking; this.effort = this.pull; }
     } else {
       this.stroke += dt / 0.6;
       if (this.stroke > 0.85) this.kicking = Math.max(0, this.kicking - dt * 11);
@@ -125,8 +142,11 @@ export class Vehicle {
     return { ...c, stance: this.stance };
   }
 
-  onGround(wheel: Wheel) {
-    for (let c = wheel.body.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && ![c.contact.getFixtureA(), c.contact.getFixtureB()].some((f) => f.getFilterCategoryBits() === HIT.rider)) return true;
+  onGround(wheel: Wheel) { return this.touching(wheel.body); }
+  /** Whether any of it rests on something, the tail or the frame included. */
+  get resting() { return this.wheels.some((w) => this.onGround(w)) || this.touching(this.chassis); }
+  private touching(body: Body) {
+    for (let c = body.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && ![c.contact.getFixtureA(), c.contact.getFixtureB()].some((f) => f.getFilterCategoryBits() === HIT.rider)) return true;
     return false;
   }
 
@@ -139,19 +159,21 @@ export class Vehicle {
       if (this.lifted) c = { ...c, throttle: 0, brake: c.brake * 0.33 };
     }
     this.effort = 0; this.ready ||= !!(c.throttle || c.brake || c.lean || c.stance);
-    const braking = engine.thrust && !this.parked ? 0 : c.brake, reversing = braking > 0 && c.throttle === 0 && this.speed < 0.6;
+    const braking = engine.thrust && !this.parked ? 0 : c.brake, back = (engine.reverse || this.spec.turns) && braking > 0.5 && c.throttle === 0 && !this.parked && !this.loose ? (engine.reverse ?? 1) : 0;
+    this.halted = back && (this.halted > PAUSE || Math.abs(this.speed) < 0.3) ? this.halted + dt : 0; const reversing = this.halted > PAUSE && !this.spec.turns; if (this.spec.turns && this.halted > PAUSE) { this.turning = true; this.halted = -Infinity; } // once for each press
     for (const w of this.wheels) {
       this.suspend(w);
       const spin = Math.abs(w.joint.getJointSpeed()), r = w.spec.radius / ART;
       let speed = 0, torque = engine.drag;
-      if (reversing) { if (w.spec.drive && !pedals?.fixed) { speed = 2.5 / r; torque = engine.torque * 0.4; } else torque = brake * braking; }
+      if (reversing) { if (w.spec.drive) { speed = back / r; torque = engine.torque * 0.7 * braking; } }
       else if (braking > 0) torque = brake * braking;
       else if (pedals && w.spec.drive) {
         // The clutch: the legs have to catch up with the wheel before they push it, and past their own top speed they only spin.
         const wheel = Math.max(0, -w.joint.getJointSpeed()) / pedals.gear, caught = pedals.fixed || this.legs >= Math.min(wheel, fastest) - 0.3, room = clamp((fastest - wheel) / 3, 0, 1);
         this.legs = c.throttle > 0 ? Math.min(this.legs + (12 + 38 * c.throttle) * dt, fastest * (0.5 + c.throttle / 2), Math.max(wheel, wheel < fastest ? wheel + 0.2 : fastest)) : Math.max(0, this.legs - 30 * dt);
         if (c.throttle > 0) { this.effort = c.throttle * 0.6; if (caught && room) { speed = -fastest * pedals.gear; torque = c.throttle * room * (1 + 0.35 * Math.max(0, c.stance)) * Math.min(engine.torque, engine.power / Math.max(spin, 1)); this.effort = c.throttle; } }
-      } else if (c.throttle > 0 && w.spec.drive) { speed = -(this.onGround(w) ? engine.topSpeed : Math.min(engine.topSpeed, Math.max(0, this.speed) + SPIN)) / r; torque = c.throttle * Math.min(engine.torque, engine.power / Math.max(spin, 1)); this.effort = c.throttle; }
+      } else if (c.throttle > 0 && (this.way > 0 ? w.spec.drive : engine.torque && !w.spec.drive)) { // facing left, the other wheel is the back one
+        speed = (-this.way * (this.onGround(w) ? engine.topSpeed : Math.min(engine.topSpeed, Math.max(0, this.going) + SPIN))) / r; torque = c.throttle * Math.min(engine.torque, engine.power / Math.max(spin, 1)); this.effort = c.throttle; }
       // Nobody at the controls: the motor dies and takes the extra spin out of the wheel, or it would shoot off on landing.
       if (this.loose && !this.onGround(w) && spin * r > Math.abs(this.speed) + 0.5) { speed = -this.speed / r; torque = Math.max(brake, engine.torque) * 0.5; }
       w.joint.setMotorSpeed(speed); w.joint.setMaxMotorTorque(torque);
@@ -166,8 +188,10 @@ export class Vehicle {
     if (this.empty || this.loose) return; // no legs to balance it
     if (engine.unicycle) this.stayUp(c);
     if (engine.pogo) this.bounce(c, dt);
+    // Up on the tail, power shuffles the board along, to get it right to the edge of a ramp.
+    if (this.perched > 0.9 && c.throttle && this.touching(this.chassis)) this.chassis.applyForceToCenter({ x: this.way * clamp((SHUFFLE - this.going) * 4000, 0, 700) * c.throttle, y: 0 }, true);
     // The rider's shift of weight is simulated for real; this extra twist is what makes the pitch controllable in the air. Nothing else ever turns a vehicle.
-    if (c.lean) this.chassis.applyTorque(-c.lean * leanTorque * (1 + (this.spec.rein ?? 0) * Math.max(0, -Math.sign(c.lean) * this.load().vx)), true);
+    if (c.lean) this.chassis.applyTorque(-c.lean * leanTorque * (c.lean * this.way < 0 && this.perched ? 0 : 1) * (this.resting ? 1 : (this.spec.airLean ?? 1)) * (1 + (this.spec.rein ?? 0) * Math.max(0, -Math.sign(c.lean) * this.load().vx)), true);
     if (this.spec.sway && this.ready) this.chassis.applyTorque(-this.load().spin * this.spec.sway * (engine.pogo || this.wheels.some((w) => this.onGround(w)) ? 1 : 0.3), true); // arms out: tips slower, but never back up. A pogo stick is mostly steered in the air, the rest should still turn there
     const drive = this.wheels.find((w) => w.spec.drive); if (braking > 0) this.legs = 0;
     if (pedals && drive) { if (pedals.fixed) this.crank = drive.body.getAngle() - this.chassis.getAngle(); else this.crank -= this.legs * dt; }

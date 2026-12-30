@@ -1,0 +1,8 @@
+{
+  "name": "Buy One, Get One Flung", "blurb": "Two for the price of one. All breakages must be paid for.",
+  "place": "supermarket", "sky": ["#e4dfee", "#c0c6da"], "hills": ["#b7bccf", "#9da5bd"], "ground": ["#505866", "#d9cfc0"],
+  "pieces": [["flat", 14], ["log", 0.06], ["flat", 9], ["slope", 12, -1.6], ["flat", 9], ["crates", 1, 2, 0.35], ["flat", 18], ["sign", 1.5], ["flat", 12], ["hill", 10, 0.6], ["flat", 8], ["checkpoint"],
+    ["flat", 6], ["route", 0, 0, [["flat", 4], ["hatch", 7, 2.84]]], ["route", 11, 0, [["flat", 2.6], ["plate"], ["flat", 1], ["quarter", 5, 1], ["stop", 1.6], ["flat", 0.4]]], ["grade", 0.1, -2.4], ["grade", 0.9, 0], ["plate", "up"], ["grade", 3, -0.45], ["grade", 18, -0.5], ["flat", 5], ["slope", 12, -1.8], ["flat", 5], ["crates", 2, 3, 0.35], ["flat", 10], ["checkpoint"],
+    ["flat", 6], ["plate", 2], ["grade", 7, 0.6], ["plate", 1], ["grade", 2.4, 0.2057142857142857], ["gate", 1.9], ["flat", 3], ["grade", 16, -3], ["flat", 3], ["kicker", 5, 0.8], ["pit", 2.4, 3], ["flat", 12], ["sign", 1.46], ["flat", 9], ["checkpoint"],
+    ["flat", 4], ["grade", 16, -3.4], ["flat", 3], ["kicker", 5, 0.8], ["route", 3, 0, [["flat", 8], ["grade", 9, -0.8], ["kicker", 3, 0.35]]], ["grade", 3, -2.3], ["slope", 5, -0.7], ["flat", 18], ["slope", 12, -2], ["flat", 5], ["barrels", 5, 0.2], ["flat", 8], ["steps", 1, 8, 0.06], ["flat", 12], ["finish"]]
+}
