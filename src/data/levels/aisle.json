@@ -1,0 +1,8 @@
+{
+  "name": "Clean-Up on Aisle Nine", "blurb": "Full trolley, full blower, no coupons. Aim down to lift over things.",
+  "place": "supermarket", "sky": ["#f1f3ea", "#dfe8e2"], "hills": ["#c9d8cf", "#b2c7bd"], "ground": ["#5b6670", "#e6e2d3"],
+  "pieces": [["flat", 16], ["log", 0.05], ["flat", 12], ["slope", 12, -1.4], ["flat", 5], ["crates", 3, 3, 0.35], ["flat", 14], ["checkpoint"],
+    ["flat", 8], ["slope", 14, 1.2], ["flat", 6], ["sign", 1.48], ["flat", 4], ["slope", 12, -2], ["flat", 6], ["hill", 10, 0.6], ["flat", 8], ["checkpoint"],
+    ["flat", 4], ["grade", 16, -2.4], ["flat", 4], ["kicker", 5, 0.7], ["pit", 1.8, 3], ["flat", 16], ["steps", 1, 8, 0.05], ["flat", 8], ["checkpoint"],
+    ["flat", 4], ["grade", 16, -3], ["flat", 3], ["kicker", 5, 0.6], ["route", 2.4, 0, [["flat", 18], ["grade", 8, -0.6]]], ["grade", 2.4, -2.2], ["slope", 5, -0.7], ["flat", 19], ["slope", 12, -1.6], ["flat", 8], ["barrels", 4, 0.2], ["flat", 10], ["sign", 1.48], ["flat", 16], ["finish"]]
+}

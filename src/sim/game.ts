@@ -9,8 +9,10 @@ import { Vehicle } from './vehicle';
 export const DT = 1 / 120;
 /** Knock (N s) that breaks a crate. */
 const CRATE = 7;
+/** How much of a full turn counts as a flip, and how long it has to be ridden out for. */
+const FLIP = 0.8, STUCK = 0.35;
 export type CrashCause = 'head' | 'body' | 'grip' | 'jumped' | 'fell' | 'missed' | 'toppled';
-export type GameEvent = { type: 'crash'; cause: CrashCause } | { type: 'thud'; x: number; y: number; force: number; rider: boolean } | { type: 'smash'; x: number; y: number } | { type: 'checkpoint' } | { type: 'finish' };
+export type GameEvent = { type: 'crash'; cause: CrashCause } | { type: 'thud'; x: number; y: number; force: number; rider: boolean } | { type: 'smash'; x: number; y: number } | { type: 'flip'; turns: number; back: boolean } | { type: 'checkpoint' } | { type: 'finish' };
 
 export interface Member { spec: RiderSpec; plan: BodyPlan }
 
@@ -27,6 +29,11 @@ export class Game {
   checkpoint = 0;
   cause: CrashCause | null = null;
   finished = false;
+  /** Somersaults landed and ridden away from. */
+  flips = 0;
+  /** Radians turned since the wheels left the ground, and the flip waiting to be ridden out. */
+  private turned = 0;
+  private landed: { turns: number; back: boolean; since: number } | null = null;
   events: GameEvent[] = [];
   /** Where the rider came off, to measure the flight. */
   private offAt = 0;
@@ -70,7 +77,7 @@ export class Game {
     this.limbOf = new Map(this.riders.flatMap((r) => LIMBS.map((l) => [r.body[l], { part: l, who: r.spec, rider: r }] as const)));
     const all = [this.vehicle.chassis, ...this.vehicle.wheels.map((q) => q.body), ...this.limbOf.keys()];
     this.vehicle.load = () => { let x = 0, y = 0, vx = 0, vy = 0, mass = 0; for (const b of all) { const k = b.getMass(), p = b.getWorldCenter(), v = b.getLinearVelocity(); mass += k; x += p.x * k; y += p.y * k; vx += v.x * k; vy += v.y * k; } x /= mass; y /= mass; vx /= mass; vy /= mass; let turn = 0, inertia = 0; for (const b of all) { const k = b.getMass(), p = b.getWorldCenter(), v = b.getLinearVelocity(), i = b.getInertia() - k * b.getLocalCenter().lengthSquared(), dx = p.x - x, dy = p.y - y; turn += k * (dx * (v.y - vy) - dy * (v.x - vx)) + i * b.getAngularVelocity(); inertia += k * (dx * dx + dy * dy) + i; } return { x, y, vx, vy, mass, spin: turn / inertia }; };
-    this.cause = null; this.knock = null; this.thrown = 0; this.lying = 0;
+    this.turned = 0; this.landed = null; this.cause = null; this.knock = null; this.thrown = 0; this.lying = 0;
   }
 
   /** The point the camera and the course care about. */
@@ -102,9 +109,17 @@ export class Game {
     const { x, y } = this.focus;
     if (y < this.level.bottom - 5) this.crash('fell');
     if (!this.rider.riding) { this.thrown = Math.max(this.thrown, x - this.offAt); return; }
+    this.somersault();
     const next = this.level.checkpoints[this.checkpoint + 1];
     if (next !== undefined && x > next) { this.checkpoint++; this.events.push({ type: 'checkpoint' }); }
     if (!this.finished && x > this.level.finish) { this.finished = true; this.events.push({ type: 'finish' }); }
+  }
+  /** Counts whole turns made in the air, once the wheels are down again and the rider is still on. */
+  private somersault() {
+    if (!this.vehicle.wheels.some((w) => this.vehicle.onGround(w))) { this.turned += this.vehicle.chassis.getAngularVelocity() * DT; if (this.landed) this.landed.since = 0; return; }
+    const turns = Math.floor(Math.abs(this.turned) / (2 * Math.PI) + 1 - FLIP), back = this.turned > 0; this.turned = 0;
+    if (turns) this.landed = { turns: turns + (this.landed?.back === back ? this.landed.turns : 0), back, since: 0 };
+    if (this.landed && (this.landed.since += DT) > STUCK) { this.flips += this.landed.turns; this.events.push({ type: 'flip', turns: this.landed.turns, back: this.landed.back }); this.landed = null; }
   }
   /** Crates break against the rider and vehicle, not against each other or the ground. */
   private moving(b: Body) { return this.limbOf.has(b) || b === this.vehicle.chassis || this.vehicle.wheels.some((w) => w.body === b); }

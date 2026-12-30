@@ -39,7 +39,7 @@ export interface VehicleSpec extends Place {
   bail?: number;
   /** Whose vehicle it is. */
   rider: string;
-  /** The course to suggest, for things that cannot go anywhere on their own. */
+  /** The course made for it, picked along with it. */
   course?: string;
   /** What each input does here, for the bottom of the screen. Leave out what it cannot do. */
   does: { power?: string; brake?: string; lean?: string; up?: string; down?: string };

@@ -1,0 +1,8 @@
+{
+  "name": "Milk Run", "blurb": "Over the hills to the dairy. Stand up for the climbs, and mind the cows.",
+  "place": "farm", "sky": ["#e4f0e2", "#a9d3e6"], "hills": ["#a9c98b", "#7fae68"], "ground": ["#6b4f3a", "#8fae58"],
+  "pieces": [["flat", 14], ["hill", 10, 1.2], ["flat", 6], ["log", 0.06], ["flat", 12], ["slope", 18, 3.6], ["flat", 10], ["kicker", 5, 0.7], ["route", 3.4, 0, [["flat", 12], ["grade", 16, -2.1]]], ["grade", 3.4, -2.3], ["slope", 5, -0.7], ["flat", 6], ["slope", 14, -1.6], ["flat", 18], ["checkpoint"],
+    ["flat", 5], ["bridge", 10, 10], ["flat", 6], ["kicker", 5, 0.8], ["pit", 2.6, 3], ["flat", 9], ["slope", 8, -1.4], ["flat", 5], ["crates", 2, 2, 0.35], ["flat", 8], ["sign", 1.8], ["flat", 8], ["checkpoint"],
+    ["flat", 6], ["slope", 22, 4.6], ["flat", 5], ["slope", 16, -5.4], ["flat", 3], ["kicker", 6, 1.1], ["pit", 3.2, 4], ["flat", 16], ["checkpoint"],
+    ["flat", 4], ["rotten", 7, 7], ["flat", 6], ["seesaw", 7], ["flat", 6], ["bumps", 4, 4.5, 0.45], ["flat", 5], ["log", 0.12], ["flat", 14], ["finish"]]
+}

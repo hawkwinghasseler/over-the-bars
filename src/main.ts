@@ -10,7 +10,9 @@ import { Figures, rigData } from './view/figures';
 import { type Camera, Scenery } from './view/scenery';
 
 const riders = ridersData as Record<string, RiderSpec>, vehicles = vehiclesData as unknown as Record<string, VehicleSpec>;
-const levels = Object.fromEntries(Object.entries(import.meta.glob<LevelSpec>('./data/levels/*.json', { eager: true, import: 'default' })).map(([k, v]) => [k.replace(/.*\/|\.json/g, ''), v]));
+const files = Object.fromEntries(Object.entries(import.meta.glob<LevelSpec>('./data/levels/*.json', { eager: true, import: 'default' })).map(([k, v]) => [k.replace(/.*\/|\.json/g, ''), v]));
+// Courses for anything first, then the one made for each vehicle, in the order of the vehicles.
+const made = [...new Set(Object.values(vehicles).map((v) => v.course).filter((id) => id !== undefined))], levels = Object.fromEntries([...Object.keys(files).filter((id) => !made.includes(id)), ...made].map((id) => [id, files[id]]));
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const scene = $<HTMLCanvasElement>('scene'), front = $<HTMLCanvasElement>('figures'), menu = $<HTMLFormElement>('menu'), note = $('note');
 const gl = front.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true });
@@ -37,17 +39,23 @@ function options(box: string, name: keyof typeof choice, all: Record<string, { n
     label.append(input, b, span); $(box).append(label);
   }
 }
-options('vehicles', 'vehicle', vehicles); options('levels', 'level', levels);
-const pick = $<HTMLSelectElement>('rider');
+options('vehicles', 'vehicle', vehicles);
+const pick = $<HTMLSelectElement>('rider'), where = $<HTMLSelectElement>('level');
+for (const [label, ids] of [['For anything', Object.keys(levels).filter((id) => !made.includes(id))], ['Made for one vehicle', made]] as const) {
+  const group = document.createElement('optgroup'); group.label = label; where.append(group);
+  for (const id of ids) group.append(new Option(made.includes(id) ? `${levels[id].name} (${Object.values(vehicles).find((v) => v.course === id)!.name})` : levels[id].name, id));
+}
 /** The rider list for the chosen vehicle, its own rider first. */
 function about() {
   const v = vehicles[choice.vehicle], own = [v.rider, ...(v.crew ?? []).map((c) => c.rider)], fits = v.closed ? [] : v.only ? v.only.filter((id) => id !== v.rider) : Object.keys(riders).filter((id) => id !== v.rider && !CHILDREN.has(id));
   $('about').textContent = v.blurb; choice.rider = '';
-  if (v.course) { choice.level = v.course; for (const i of $('levels').querySelectorAll('input')) i.checked = i.value === v.course; }
+  if (v.course) choice.level = v.course; tell();
   pick.replaceChildren(new Option(own.map((id) => riders[id].name).join(' and '), ''), ...fits.map((id) => new Option(riders[id].name, id))); pick.disabled = v.closed === true; who();
 }
+function tell() { where.value = choice.level; $('course').textContent = levels[choice.level].blurb; }
 function who() { $('who').textContent = riders[choice.rider || vehicles[choice.vehicle].rider].blurb; }
 pick.addEventListener('change', () => { choice.rider = pick.value; who(); start(); });
+where.addEventListener('change', () => { choice.level = where.value; tell(); start(); });
 $('vehicles').addEventListener('change', () => { about(); start(); }); about();
 function show(open: boolean) { playing = !open; menu.hidden = !open; $('hud').hidden = open; note.hidden = true;  if (open) menu.querySelector<HTMLElement>('[type=submit]')!.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur(); start(); }
 /** Full screen also lets the game keep Ctrl+W and Esc for itself, where the browser allows it. */
@@ -72,14 +80,14 @@ const input = new Input(() => playing, (p) => {
   else if (p === 'menu') { input.clear(); if (playing) show(true); else ride(); }
   else steer(p);
 });
-/** The menu from a gamepad: up and down go from row to row, left and right along a row or through the rider list. */
+/** The menu from a gamepad: up and down go from row to row, left and right along a row or through the list of riders or courses. */
 function steer(p: Press) {
   const rows: HTMLElement[][] = [], all = [...menu.querySelectorAll<HTMLElement>('input, select, button')].filter((e) => !e.closest('details') && !(e as HTMLInputElement).disabled);
   for (const e of all) { const last = rows[rows.length - 1]; if (last?.length === 1 && (e as HTMLInputElement).name === 'vehicle' && (last[0] as HTMLInputElement).name === 'vehicle') last.push(e); else rows.push([e]); }
   let row = rows.findIndex((r) => r.includes(document.activeElement as HTMLElement)), col = Math.max(0, rows[row]?.indexOf(document.activeElement as HTMLElement) ?? 0);
   const here = rows[row]?.[col];
   if (p === 'select') { here?.click(); return; }
-  if ((p === 'left' || p === 'right') && here === pick) { pick.selectedIndex = Math.min(pick.length - 1, Math.max(0, pick.selectedIndex + (p === 'right' ? 1 : -1))); pick.dispatchEvent(new Event('change')); return; }
+  if ((p === 'left' || p === 'right') && here instanceof HTMLSelectElement) { here.selectedIndex = Math.min(here.length - 1, Math.max(0, here.selectedIndex + (p === 'right' ? 1 : -1))); here.dispatchEvent(new Event('change')); return; }
   if (p === 'up' || p === 'down') row = Math.min(rows.length - 1, Math.max(0, row + (p === 'down' ? 1 : -1))); else col += p === 'right' ? 1 : -1;
   const to = rows[row]?.[Math.min(rows[row].length - 1, Math.max(0, col))]; if (!to) return;
   to.focus(); if (to instanceof HTMLInputElement && to.type === 'radio') to.click();
@@ -95,7 +103,8 @@ function frame(dt: number, c: Controls) {
     else if (e.type === 'smash') scenery.smash(e.x, e.y, game.vehicle.speed);
     else if (!playing) continue;
     else if (e.type === 'checkpoint') say('Checkpoint', '', 1.2);
-    else if (e.type === 'finish') say(`Finished in ${game.time.toFixed(1)} s`, `${game.crashes === 0 ? 'Not a single crash.' : `${game.crashes} ${game.crashes === 1 ? 'crash' : 'crashes'}.`} ${input.device === 'pad' ? 'Y to ride again, Menu button for the menu.' : 'R to ride again, Esc for the menu.'}`);
+    else if (e.type === 'flip') say(`${['', '', 'Double ', 'Triple '][e.turns] ?? `${e.turns} × `}${e.back ? 'backflip' : 'front flip'}!`.replace(/^./, (a) => a.toUpperCase()), '', 1.4);
+    else if (e.type === 'finish') say(`Finished in ${game.time.toFixed(1)} s`, `${game.crashes === 0 ? 'Not a single crash.' : `${game.crashes} ${game.crashes === 1 ? 'crash' : 'crashes'}.`} ${game.flips ? `${game.flips} ${game.flips === 1 ? 'flip' : 'flips'} landed. ` : ''}${input.device === 'pad' ? 'Y to ride again, Menu button for the menu.' : 'R to ride again, Esc for the menu.'}`);
   }
   if (playing && !game.rider.riding) say(CAUSE[game.cause!], `Thrown ${game.thrown.toFixed(1)} m. ${input.device === 'pad' ? 'Y' : 'R'} to try again.`);
   if (performance.now() > noteUntil) note.hidden = true;

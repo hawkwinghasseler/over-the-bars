@@ -13,10 +13,15 @@ export const PLANS = Object.fromEntries(Object.entries(RIDERS).map(([id, r]) => 
 export const course = (...pieces: Piece[]): LevelSpec => ({ name: 'test', blurb: '', sky: ['', ''], hills: ['', ''], ground: ['', ''], pieces });
 export const play = (level: LevelSpec, rider: keyof typeof RIDERS | '', vehicle: keyof typeof VEHICLES) => new Game(level, (crewOf(VEHICLES[vehicle], VEHICLES[vehicle].closed ? '' : rider) as (keyof typeof RIDERS)[]).map((id) => ({ spec: RIDERS[id], plan: PLANS[id] })), VEHICLES[vehicle]);
 
+/** On a pogo stick, the speed to aim for: short bounces up to the edge of a hole, then one long one over it. */
+export function pace(g: Game, usual: number) {
+  const { x } = g.vehicle.wheels[0].body.getPosition(), { points } = g.level, edge = points.findIndex((p, i) => p.x > x - 0.1 && points[i + 1] && p.y - points[i + 1].y > 1.5);
+  const room = edge < 0 ? Infinity : points[edge].x - x; return room > 2.5 ? usual : room > 0.7 ? 0.8 : 2.6;
+}
 /** Tips a pogo stick so that it comes down where the next bounce needs it, stops the turning again, and pushes off every time. */
 function bouncer(g: Game): Controls {
   const v = g.vehicle, w = v.wheels[0], o = w.body.getPosition(), l = v.load();
-  const off = Math.atan2(l.x - o.x, l.y - o.y) + (l.vx - 1.5) * 0.05 + l.vx * 0.07;
+  const off = Math.atan2(l.x - o.x, l.y - o.y) + (l.vx - pace(g, 1.5)) * 0.05 + l.vx * 0.07;
   return { ...REST, lean: clamp(-off * 2 + v.chassis.getAngularVelocity() * 0.4, -1, 1), stance: !v.onGround(w) && l.vy < 0.5 ? -1 : 0 };
 }
 /** Keeps a unicycle under its rider, leaning into the speed it wants. */
@@ -30,7 +35,10 @@ export function pilot(g: Game, target: number): Controls {
   if (g.vehicle.spec.engine.pogo) return bouncer(g);
   const { x } = g.vehicle.chassis.getPosition(), v = g.vehicle.chassis.getLinearVelocity(), ahead = Math.max(0.6, v.x * 0.35);
   // The surface a wheel would meet: the ground, or the planks of a bridge or seesaw over it.
-  const reach = g.vehicle.wheels[0].body.getPosition().y + 0.4, bed = (q: number) => g.level.under(q, reach);
+  const reach = g.vehicle.wheels[0].body.getPosition().y + 0.4, flying = !g.vehicle.wheels.some((w) => g.vehicle.onGround(w));
+  // About to come down on a raised road, or fast enough to reach one that starts level with this: look at that, not at the way underneath.
+  const deck = g.level.routes.map((r) => r.top[0]).find((p) => { const t = (p.x - x) / Math.max(1, v.x); return t > 0 && t < 1.2 && (flying ? reach - 0.6 + v.y * t - 4.9 * t * t > p.y : v.x > 5.5 && p.y < reach - 0.3); });
+  const bed = (q: number) => Math.max(g.level.under(q, reach), deck && q < deck.x ? deck.y : -Infinity);
   const h = (q: number) => g.level.props.reduce((top, p) => { const c = p.body.getPosition(), d = q - c.x; return ['plank', 'ramp', 'rotten', 'ferry'].includes(p.kind) && Math.abs(d) < p.w / 2 ? Math.max(top, c.y + p.h / 2 + d * Math.tan(p.body.getAngle())) : top; }, bed(q));
   const slope = Math.atan2(h(x + ahead + 0.5) - h(x + ahead - 0.5), 1);
   const air = !g.vehicle.wheels.some((w) => g.vehicle.onGround(w)), tilt = wrap(g.vehicle.chassis.getAngle() - clamp(slope, -0.6, 0.6)), spin = g.vehicle.chassis.getAngularVelocity();
@@ -58,7 +66,7 @@ export function pilot(g: Game, target: number): Controls {
   }
   // No jumping: lean back to lift the front wheel onto it.
   if (!hop && engine.power && g.vehicle.wheels[0].spec.radius < 135 && !air && near(v.x * 0.27)) tip = -1;
-  if (prop(v.x * 0.5, 'sign') || g.level.props.some((p) => p.kind === 'sign' && Math.abs(p.home.x - x) < 0.8)) stance = -1; // duck
+  if (prop(v.x * (g.vehicle.spec.holds ? 1.3 : 0.5), 'sign') || g.level.props.some((p) => p.kind === 'sign' && Math.abs(p.home.x - x) < 0.8)) stance = -1; // duck
   if (engine.thrust) { // the jet lifts the front over things, then the back, and otherwise just pushes
     const nose = g.vehicle.chassis.getAngle() - slope; let throttle = 0, brake = clamp(v.x - target, 0, 1);
     if (!air) { if (near(Math.max(1.1, v.x * 0.3))) { brake = 0.3; tip = nose < 0.22 ? -1 : 0; } else if (nose > 0.1 && (g.level.props.some((p) => p.kind === 'log' && Math.abs(p.body.getPosition().x - x) < 0.6) || g.level.heightAt(x + 0.4) - g.level.heightAt(x - 0.6) > 0.08)) { throttle = 0.6; brake = 0; tip = 1; } }
@@ -75,4 +83,17 @@ export function stretch(level: LevelSpec, vehicle: keyof typeof VEHICLES, from: 
   const g = play(level, rider, vehicle); if (from) { g.checkpoint = from; g.respawn(); }
   while (g.rider.riding && g.time < limit) { if (g.finished || g.checkpoint > from) { g.level.routes.forEach((r, i) => r.used && high.add(i)); return g.time; } g.step(drive(g)); }
   return null;
+}
+/**
+ * Rides a whole course the way a player does: comes off, tries again from the last checkpoint, until the finish or `most` crashes.
+ * `driver` gives a fresh pair of hands for each try, for the stretch it is on. Returns how many crashes it took, or null.
+ */
+export function wholeRide(level: LevelSpec, vehicle: keyof typeof VEHICLES, driver: (stretch: number, attempt: number) => (g: Game) => Controls, most: number) {
+  const g = play(level, '', vehicle); let n = 0, on = 0, since = 0, drive = driver(0, 0);
+  while (!g.finished) {
+    if (!g.rider.riding || g.time - since > 60) { if (++n > most) return null; g.respawn(); since = g.time; drive = driver(on, n); }
+    if (g.checkpoint > on) { on = g.checkpoint; since = g.time; drive = driver(on, n); }
+    g.step(drive(g));
+  }
+  return n;
 }

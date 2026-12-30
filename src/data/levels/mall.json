@@ -1,0 +1,8 @@
+{
+  "name": "Be Kind, Rewind", "blurb": "The mall in 1999. Hop the kerbs, not the queue.",
+  "place": "mall", "sky": ["#f6c9dc", "#7d7fc4"], "hills": ["#8d6fb0", "#6a5396"], "ground": ["#3f3a5c", "#58c3bd"],
+  "pieces": [["flat", 18], ["steps", 1, 14, 0.1], ["flat", 6], ["log", 0.08], ["flat", 12], ["slope", 8, -1.6], ["flat", 12], ["log", 0.08], ["flat", 10], ["checkpoint"],
+    ["flat", 12], ["steps", 2, 12, 0.1], ["flat", 5], ["slope", 10, -2], ["flat", 10], ["pit", 0.6, 2], ["flat", 12], ["checkpoint"],
+    ["flat", 4], ["slope", 9, -2.4], ["flat", 5], ["kicker", 4, 0.5], ["route", 2.8, 0, [["flat", 16], ["log", 0.08], ["flat", 16]]], ["grade", 2.8, -2.1], ["slope", 5, -0.6], ["flat", 30], ["log", 0.08], ["flat", 14], ["checkpoint"],
+    ["flat", 12], ["steps", 1, 14, 0.1], ["flat", 3], ["pit", 0.6, 2], ["flat", 14], ["slope", 8, -2], ["flat", 5], ["kicker", 4, 0.5], ["pit", 1.6, 3], ["flat", 16], ["finish"]]
+}

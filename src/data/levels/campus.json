@@ -1,0 +1,8 @@
+{
+  "name": "Move Fast", "blurb": "Then break things. A quick lap of the campus, with bars, kerbs and low branding.",
+  "place": "campus", "sky": ["#e2f1ef", "#9fd0e0"], "hills": ["#9cc5b4", "#6fa492"], "ground": ["#4d5a66", "#d5d9d6"],
+  "pieces": [["flat", 20], ["hurdle", 0.45], ["flat", 18], ["hurdle", 0.45], ["flat", 16], ["steps", 1, 10, 0.1], ["flat", 8], ["checkpoint"],
+    ["flat", 12], ["sign", 1.8], ["flat", 16], ["slope", 12, 2.4], ["flat", 8], ["slope", 12, -2.4], ["flat", 14], ["log", 0.08], ["flat", 10], ["checkpoint"],
+    ["flat", 14], ["kicker", 5, 0.7], ["pit", 2.4, 3], ["flat", 20], ["hurdle", 0.45], ["flat", 18], ["kicker", 4, 0.5], ["pit", 1.6, 3], ["flat", 14], ["checkpoint"],
+    ["flat", 16], ["kicker", 5, 0.7], ["route", 2.6, 0, [["flat", 30]]], ["grade", 2.6, -2.2], ["slope", 5, -0.6], ["flat", 8], ["hurdle", 0.45], ["flat", 15], ["slope", 14, -3], ["flat", 22], ["hurdle", 0.45], ["flat", 16], ["finish"]]
+}

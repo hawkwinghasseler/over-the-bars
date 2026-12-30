@@ -1,0 +1,8 @@
+{
+  "name": "Concrete Wave", "blurb": "Kerbs to ollie, bars to jump, and not one soft landing.",
+  "place": "skatepark", "sky": ["#f3e3ee", "#8fc5d8"], "hills": ["#9fb4c4", "#7c93a8"], "ground": ["#5a5f6b", "#c3c6c9"],
+  "pieces": [["flat", 24], ["hurdle", 0.35], ["flat", 20], ["hurdle", 0.4], ["flat", 16], ["slope", 16, -1.6], ["flat", 14], ["log", 0.05], ["flat", 10], ["checkpoint"],
+    ["flat", 14], ["hurdle", 0.4], ["flat", 18], ["slope", 16, -1.6], ["flat", 8], ["hill", 12, 0.8], ["flat", 14], ["steps", 1, 12, 0.08], ["flat", 4], ["checkpoint"],
+    ["flat", 6], ["slope", 16, -2.2], ["flat", 8], ["kicker", 4, 0.45], ["pit", 1.4, 2.5], ["flat", 16], ["hurdle", 0.4], ["flat", 12], ["checkpoint"],
+    ["flat", 6], ["slope", 16, -2.4], ["flat", 8], ["kicker", 4, 0.5], ["route", 2, 0, [["flat", 24]]], ["grade", 2, -2.1], ["slope", 5, -0.4], ["flat", 17], ["slope", 18, -3], ["flat", 24], ["hurdle", 0.4], ["flat", 14], ["finish"]]
+}

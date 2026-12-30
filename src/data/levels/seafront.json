@@ -1,0 +1,8 @@
+{
+  "name": "Wish You Were Here", "blurb": "Twice the legs, so twice the hills. Ices at the top.",
+  "place": "seaside", "sky": ["#fdebd0", "#8ed0e2"], "hills": ["#5fb0c4", "#3f93ab"], "ground": ["#b58f5c", "#ecd59a"],
+  "pieces": [["flat", 14], ["bumps", 3, 6, 0.8], ["flat", 4], ["grade", 20, 4.6], ["flat", 6], ["slope", 14, -3.4], ["flat", 6], ["log", 0.2], ["flat", 8], ["sign", 1.8], ["flat", 8], ["checkpoint"],
+    ["flat", 6], ["bridge", 14, 14], ["flat", 6], ["grade", 12, 3.2], ["flat", 8], ["kicker", 5, 0.7], ["route", 3.8, 0, [["flat", 14], ["grade", 14, -1.6], ["kicker", 4, 0.4]]], ["grade", 3.4, -2.3], ["slope", 6, -0.7], ["flat", 6], ["slope", 14, -2.4], ["flat", 18], ["checkpoint"],
+    ["flat", 5], ["slope", 16, -4], ["flat", 5], ["kicker", 6, 1.1], ["pit", 4, 4], ["flat", 14], ["sign", 1.8], ["flat", 8], ["rotten", 9, 9], ["flat", 12], ["checkpoint"],
+    ["flat", 4], ["grade", 24, 6], ["flat", 6], ["slope", 16, -5], ["flat", 6], ["crates", 3, 2, 0.4], ["flat", 12], ["kicker", 6, 1.1], ["pit", 3.4, 4], ["flat", 18], ["finish"]]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Rush Hour", "blurb": "Nine o’clock is in ninety seconds. Duck, lift the front, keep your heels on.",
+  "place": "downtown", "sky": ["#efe3cf", "#a9bccb"], "hills": ["#a3adbb", "#7d8a9c"], "ground": ["#474b55", "#9b9ea6"],
+  "pieces": [["flat", 18], ["sign", 1.8], ["flat", 10], ["log", 0.07], ["flat", 10], ["crates", 3, 3, 0.35], ["flat", 16], ["log", 0.08], ["flat", 4], ["hill", 6, 0.9], ["flat", 10], ["checkpoint"],
+    ["flat", 8], ["slope", 12, 3], ["flat", 6], ["sign", 1.8], ["flat", 5], ["slope", 12, -3], ["flat", 8], ["kicker", 5, 0.8], ["pit", 2.6, 3], ["flat", 14], ["checkpoint"],
+    ["flat", 16], ["kicker", 5, 0.7], ["route", 3.4, 0, [["flat", 12], ["crates", 2, 2, 0.35], ["flat", 14]]], ["grade", 3.4, -2.3], ["slope", 5, -0.6], ["flat", 26], ["bridge", 9, 9], ["flat", 5], ["log", 0.07], ["flat", 12], ["checkpoint"],
+    ["flat", 8], ["rotten", 7, 7], ["flat", 8], ["sign", 1.8], ["flat", 10], ["kicker", 6, 1.1], ["pit", 3.4, 4], ["flat", 14], ["crates", 4, 3, 0.35], ["flat", 14], ["finish"]]
+}
