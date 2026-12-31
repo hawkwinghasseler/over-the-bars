@@ -17,6 +17,8 @@ const RECOIL = 2.5;
 const SETTLE = 0.7;
 /** Up on the tail: the angle the board rests at, metres the weight is kept in front of the tip, and what held-out arms can do about it: N m for each metre it is out and each m/s it drifts, and the most. */
 const TAIL = { rest: 0.75, at: 0.1, press: 1400, calm: 450, most: 300 };
+/** How far the trigger for lying on the ground reaches beyond the body, in art units: 10 cm. */
+const FEEL = 80;
 /** Hip and knee of each leg. */
 const LEGS = [[1, 2], [5, 6]] as const;
 /** Neck and head in `joints`. */
@@ -139,6 +141,7 @@ export class Rider {
       pin(this.body[`uarm_${s}`], make(`farm_${s}`, arm.mid, arm.lower, [box(0, plan.farm + 20, 32 * size)]), 'elbow', 2);
     });
     pin(this.body.neck, make('head', add(neck, rot(skull, torso)), torso, [circle(72 * big, -36 * big, 112 * big)]), 'head', 26 * size ** 3);
+    this.feel();
     const { grip } = place;
     this.hands = grip ? (['farm_n', 'farm_f'] as const).map((n) => this.hold(this.body[n], grip, [plan.farm, 0])) : [];
     this.climbOn(pose.hip, footholdsNow);
@@ -183,10 +186,15 @@ export class Rider {
   /** Came down somewhere the board is not. */
   get missed() { return this.riding && this.aloft && (this.flying > 3 || (this.flying > 0.3 && this.vehicle.chassis.getLocalPoint(this.body.torso.getPosition()).y * ART < 250)); }
 
-  /** Some part of the body is on the ground, or on something standing there. */
-  get grounded() {
-    for (const n of LIMBS) for (let c = this.body[n].getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && c.contact.isEnabled() && [c.contact.getFixtureA(), c.contact.getFixtureB()].some((f) => f.getFilterCategoryBits() & ~(HIT.rider | HIT.vehicle))) return true;
+  /** The back or head is on or just above the ground, or something standing there: see `feel`. */
+  get down() {
+    for (const n of ['torso', 'head'] as const) for (let c = this.body[n].getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && (c.contact.getFixtureA().isSensor() || c.contact.getFixtureB().isSensor())) return true;
     return false;
+  }
+  /** A trigger around the back and head, a little larger than they are. It pushes nothing: a rider dragged along the ground bounces, and would hardly ever quite touch it. */
+  private feel() {
+    const { size, headSize: big } = this.plan, add = (n: Limb, shape: Shape) => this.body[n].createFixture({ shape, density: 0, isSensor: true, filterCategoryBits: HIT.rider, filterMaskBits: HIT.ground | HIT.prop | HIT.rail });
+    add('torso', box(-95 * size - FEEL, 430 * size + FEEL, 92 * size + FEEL)); add('head', new CircleShape({ x: (72 * big) / ART, y: (this.way * -36 * big) / ART }, (112 * big + FEEL) / ART));
   }
 
   /** What this rider's feet are doing. */

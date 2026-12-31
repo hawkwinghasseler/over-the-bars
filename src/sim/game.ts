@@ -8,6 +8,8 @@ import { Vehicle } from './vehicle';
 
 export const DT = 1 / 120;
 /** Knock (N s) that breaks a crate. */
+/** Seconds tipped over with the back or head on the ground before it counts as a fall. */
+const DRAGGED = 0.4;
 const CRATE = 7;
 /** How much of a full turn counts as a flip, and how long it has to be ridden out for. */
 const FLIP = 0.8, STUCK = 0.35;
@@ -39,6 +41,7 @@ export class Game {
   private offAt = 0;
   thrown = 0;
   private lying = 0;
+  private dragged = 0;
   private knock: { cause: CrashCause } | null = null;
   private limbOf = new Map<Body, { part: Limb; who: RiderSpec; rider: Rider }>();
   private smashed = new Set<Prop>();
@@ -73,7 +76,7 @@ export class Game {
     const x = this.level.checkpoints[this.checkpoint], w = this.vehicleSpec.wheels;
     const drop = Math.max(...w.map((q) => q.radius - q.at[1])) / ART, ground = Math.max(...w.map((q) => this.level.floor(this.checkpoint, x + q.at[0] / ART)));
     this.vehicle = new Vehicle(this.world, this.vehicleSpec, [x, ground + drop + 0.02]);
-    this.board(); this.turned = 0; this.landed = null; this.cause = null; this.knock = null; this.thrown = 0; this.lying = 0;
+    this.board(); this.turned = 0; this.landed = null; this.cause = null; this.knock = null; this.thrown = 0; this.lying = this.dragged = 0;
   }
   /** Puts the crew on the vehicle, facing the way it is set to go. */
   private board() {
@@ -111,10 +114,13 @@ export class Game {
     if (this.knock) this.crash(this.knock.cause);
     if (this.riders.map((r) => r.overloaded(DT)).includes(true)) this.crash('grip');
     if (this.rider.missed) this.crash('missed');
-    // Lying on its side or back and going nowhere is a fall, even if nothing hit hard. So is being pushed or sliding along like that, with the frame or the rider's body on the ground.
+    // Lying on its side or back and going nowhere is a fall, even if nothing hit hard.
     // A wheel may still be touching, and a struggling rider keeps it twitching.
-    const { chassis, empty } = this.vehicle, l = this.vehicle.load(), down = !empty && Math.cos(chassis.getAngle()) < 0.35 && (Math.hypot(l.vx, l.vy) < 0.8 || this.vehicle.grounded || this.riders.some((r) => r.grounded));
-    this.lying = down ? this.lying + DT : Math.max(0, this.lying - 2 * DT); if (this.lying > 1) this.crash('toppled');
+    const { chassis, empty } = this.vehicle, l = this.vehicle.load(), over = !empty && Math.cos(chassis.getAngle()) < 0.35, still = over && Math.hypot(l.vx, l.vy) < 0.8;
+    this.lying = still ? this.lying + DT : Math.max(0, this.lying - 2 * DT);
+    // So is being tipped over with a rider's back or head along the ground, however fast it goes.
+    this.dragged = over && this.riders.some((r) => r.down) ? this.dragged + DT : 0;
+    if (this.lying > 1 || this.dragged > DRAGGED) this.crash('toppled');
     this.knock = null;
     for (const q of this.smashed) { const p = q.body.getPosition(); this.events.push({ type: 'smash', x: p.x, y: p.y }); this.level.smash(q); }
     this.smashed.clear();

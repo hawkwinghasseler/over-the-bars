@@ -1,4 +1,4 @@
-import { type Body, BoxShape, ChainShape, CircleShape, PolygonShape, RevoluteJoint, type World } from 'planck';
+import { type Body, type Contact, BoxShape, ChainShape, CircleShape, PolygonShape, RevoluteJoint, type World } from 'planck';
 import { HIT } from './types';
 import { clamp } from './units';
 import { setMass } from './vehicle';
@@ -25,6 +25,8 @@ export type Piece =
  * mark (x, y): the next checkpoint, a place to stand; they have to be reached in order, and the last one is the finish. arrow (x, y, degrees, bend): a painted sign for the way on; one that bends goes round that many degrees, for a somersault.
  */
 export type Part = ['deck', number, number, Piece[]] | ['block', [number, number][]] | ['curl', number, number, number, number, number] | ['mark', number, number] | ['arrow', number, number, number] | ['arrow', number, number, number, number];
+/** Only a rider's trigger, not a real touch. */
+const felt = (c: Contact) => [c.getFixtureA(), c.getFixtureB()].some((f) => f.isSensor() && f.getFilterCategoryBits() === HIT.rider);
 /** How near counts as having reached a mark, metres. */
 const REACH = 1.3;
 export interface LevelSpec { /** Free-standing parts, over the ground made by `pieces`. */ build?: Part[]; /** Roughly how a rider goes through a built course. */ line?: [number, number][]; name: string; blurb: string; /** What it looks like: a name from src/view/places.ts or venues.ts. */ place?: string; sky: [string, string]; hills: [string, string]; ground: [string, string]; pieces: Piece[] }
@@ -144,7 +146,7 @@ export class Level {
   step(dt: number) {
     this.time += dt;
     for (const { prop, from, to, period } of this.ferries) { const x = (from + to) / 2 - ((to - from) / 2) * Math.cos((this.time * 2 * Math.PI) / period); prop.body.setLinearVelocity({ x: (x - prop.body.getPosition().x) / dt, y: 0 }); }
-    const touched = (b: Body) => { for (let c = b.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && c.other?.isDynamic()) return true; return false; };
+    const touched = (b: Body) => { for (let c = b.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && !felt(c.contact) && c.other?.isDynamic()) return true; return false; };
     for (const p of this.props) if (p.kind === 'plate' && !p.open && this.live(p) && touched(p.body)) { p.open = true; if (p.up) this.nearby(p.home.x, (q) => { if (q.kind === 'hatch') q.open = false; }); else { let left = 0; this.nearby(p.home.x, (q) => { if (q.kind === 'plate' && !q.up && !q.open) left++; }); if (!left) this.unlock(p.home.x); } }
     for (const p of this.props) if (p.kind === 'hatch') { // swings on its far end
       const to = p.open ? p.drop! : 0, was = p.body.getAngle(), a = was + clamp(to - was, -SWING * dt, SWING * dt), x = p.home.x + p.w / 2, at = p.body.getPosition();
