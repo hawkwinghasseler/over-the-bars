@@ -153,7 +153,7 @@ export class Rider {
   private climbOn(hip: P, feet: [P, P]) {
     this.seat = new WheelJoint({ bodyA: this.vehicle.chassis, bodyB: this.body.torso, localAnchorA: { x: (this.way * hip[0]) / ART, y: hip[1] / ART }, localAnchorB: { x: 0, y: 0 }, localAxisA: { x: 0, y: 1 }, enableMotor: true, maxMotorTorque: this.place.balance ?? 450, motorSpeed: 0 });
     this.world.createJoint(this.seat);
-    if (this.vehicle.spec.engine.kick || this.vehicle.spec.engine.pogo) this.scuff(false);
+    if (this.vehicle.spec.engine.kick || this.vehicle.spec.engine.pogo || this.place.feet.kind !== 'deck') this.scuff(false);
     this.feet = (['shin_n', 'shin_f'] as const).map((n, i) => this.hold(this.body[n], feet[i], [this.plan.shin, 0]));
   }
   /** Straight up off the board: nothing joins the two any more until the feet come down on it. */
@@ -321,7 +321,7 @@ export class Rider {
     }
   }
 
-  /** The kicking leg is placed by the stroke, so it ignores the ground until the rider comes off. */
+  /** Legs that are held in place ignore the ground until the rider comes off: a kicking leg by its stroke, others by pedals or pegs. A shin wedged into the end of a ramp would throw the whole bike into the air. */
   private scuff(on: boolean) {
     // Sitting down, the other foot only skims the ground too. On a pogo stick the toes would catch on every hill.
     for (const n of ['shin_n', 'thigh_n', ...(this.place.legs && !this.vehicle.spec.engine.pogo ? [] : ['shin_f', 'thigh_f'] as const)] as const) for (let f = this.body[n].getFixtureList(); f; f = f.getNext()) f.setFilterData({ groupIndex: 0, categoryBits: HIT.rider, maskBits: on ? HIT.ground | HIT.prop | HIT.rail : 0 });

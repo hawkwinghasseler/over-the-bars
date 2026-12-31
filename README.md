@@ -17,6 +17,7 @@ A side-on physics game in the spirit of Happy Wheels and the old Trials games. P
 | Brake | Ctrl | Left trigger |
 | Bail out | E | B |
 | Try again from the last checkpoint | R | Y |
+| Copy your position, for reporting a problem spot | C (or Tab) | View button |
 | Menu | Esc | Menu button |
 
 The arrow keys do the same as WASD. The bottom of the screen says what each input does on the vehicle you are on; one that isn't mentioned does nothing there. Letting go of a crouch is a spring, on things light enough to jump. The ones that differ most:
@@ -51,6 +52,7 @@ The rider is a ragdoll the whole time. Riding is a few extra joints: a sprung se
 | `src/data` | Riders, vehicles and courses. Tune here first. |
 | `src/sim` | The physics (Planck, a Box2D port). No drawing, so tests can play whole courses. |
 | `src/input.ts` | Keyboard and gamepad. |
+| `src/debug.ts` | The text that C or the View button copies: course, place, speed, view and the last 15 seconds. |
 | `src/view` | Drawing. Rigby2D draws the rider and vehicle in the pose the physics gives. |
 | `art` | Scripts that make the figures. `npm run art` rebuilds `assets/`. |
 | `vendor/rigby2d` | Rigby2D's web runtime. |

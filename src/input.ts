@@ -3,9 +3,9 @@ import { clamp } from './sim/units';
 
 /** Weight is WASD, or the arrows for the other hand. Power has more keys because tapping Shift five times opens a Windows prompt, and a Steam Deck in desktop mode sends Ctrl and Alt for its shoulder buttons. */
 const KEYS = { up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], back: ['KeyA', 'ArrowLeft'], forward: ['KeyD', 'ArrowRight'], power: ['ShiftLeft', 'ShiftRight', 'Space', 'AltLeft', 'AltRight'], brake: ['ControlLeft', 'ControlRight'] };
-const OURS = new Set([...Object.values(KEYS).flat(), 'KeyE', 'KeyR', 'Enter', 'Escape']);
+const OURS = new Set([...Object.values(KEYS).flat(), 'KeyE', 'KeyR', 'KeyC', 'Tab', 'Enter', 'Escape']);
 /** Buttons of a standard gamepad. */
-const PAD = { a: 0, b: 1, y: 3, brake: 6, power: 7, menu: 9, up: 12, down: 13, left: 14, right: 15 } as const;
+const PAD = { a: 0, b: 1, y: 3, brake: 6, power: 7, view: 8, menu: 9, up: 12, down: 13, left: 14, right: 15 } as const;
 type Reading = { axes: readonly number[]; buttons: readonly { pressed: boolean; value: number }[]; timestamp?: number };
 /** A pad as the standard layout. Browsers on Linux may pass on an Xbox-style one (which is what Steam pretends to be) just as the system numbers it: triggers and arrows are axes there. */
 export function standard(p: Reading & { mapping: string }): Reading | null {
@@ -20,7 +20,7 @@ export function permit(agent: string, brave = false) {
   const app = brave ? 'com.brave.Browser' : /Edg\//.test(agent) ? 'com.microsoft.Edge' : /Firefox\//.test(agent) ? 'org.mozilla.firefox' : 'com.google.Chrome';
   return `flatpak --user override --filesystem=/run/udev:ro ${app}`;
 }
-export type Press = 'bail' | 'retry' | 'menu' | 'select' | 'up' | 'down' | 'left' | 'right';
+export type Press = 'bail' | 'retry' | 'copy' | 'menu' | 'select' | 'up' | 'down' | 'left' | 'right';
 
 /** A stick's reading with the slack in the middle taken out. */
 const stick = (v = 0) => clamp((Math.abs(v) - 0.18) / 0.77, 0, 1) * Math.sign(v);
@@ -36,11 +36,11 @@ export class Input {
 
   constructor(private playing: () => boolean, private press: (p: Press) => void) {
     addEventListener('keydown', (e) => {
-      this.last = e.code; if (!playing() || e.metaKey || !OURS.has(e.code)) return;
+      this.last = e.code; if (!playing() || e.metaKey || !OURS.has(e.code) || (e.code === 'Tab' && (e.altKey || e.ctrlKey))) return;
       e.preventDefault(); // Ctrl is the brake, so Ctrl+S must not save the page
       if (e.repeat) return;
       this.device = 'keys'; this.held.add(e.code);
-      if (e.code === 'KeyE') press('bail'); else if (e.code === 'KeyR' || e.code === 'Enter') press('retry'); else if (e.code === 'Escape') press('menu');
+      if (e.code === 'KeyE') press('bail'); else if (e.code === 'KeyR' || e.code === 'Enter') press('retry'); else if (e.code === 'KeyC' || e.code === 'Tab') press('copy'); else if (e.code === 'Escape') press('menu'); // Tab is what a Steam Deck's View button sends in desktop mode
     });
     addEventListener('keyup', (e) => { if (this.held.delete(e.code)) e.preventDefault(); }); // a lone Alt would open the browser's menu
     addEventListener('blur', () => this.clear());
@@ -72,7 +72,7 @@ export class Input {
     const fresh = [...now].filter((n) => !this.down.has(n)); this.down = now;
     for (const n of fresh) {
       if (n === 'menu') this.press('menu');
-      else if (this.playing()) { if (n === 'b') this.press('bail'); else if (n === 'y') this.press('retry'); }
+      else if (this.playing()) { if (n === 'b') this.press('bail'); else if (n === 'y') this.press('retry'); else if (n === 'view') this.press('copy'); }
       else if (n === 'a') this.press('select');
       else if (n === 'up' || n === 'down' || n === 'left' || n === 'right') this.press(n);
     }
@@ -91,5 +91,5 @@ export function hints({ does, engine }: VehicleSpec, device: Input['device']) {
   const pad = device === 'pad', name = pad ? { power: 'RT', brake: 'LT', lean: 'Stick left / right', up: 'Stick up', down: 'Stick down' } : { power: 'Shift, Space or Alt', brake: 'Ctrl', lean: 'A / D', up: 'W', down: 'S' };
   const kick = engine.kick && pad ? { power: does.power?.replace(/:.*/, ': pull further for a harder one') } : {}, what = { ...does, ...kick };
   const lines = (['power', 'brake', 'lean', 'up', 'down'] as const).filter((k) => what[k]).map((k) => `${name[k]} ${what[k]}`);
-  return [...lines, ...(pad ? ['B bail out', 'Y retry', 'Menu button for the menu'] : ['E bail out', 'R retry', 'Esc menu'])].join(' · ');
+  return [...lines, ...(pad ? ['B bail out', 'Y retry', 'View button copies your position', 'Menu button for the menu'] : ['E bail out', 'R retry', 'C copies your position', 'Esc menu'])].join(' · ');
 }

@@ -9,7 +9,7 @@ type Id = keyof typeof VEHICLES;
 const vehicles = Object.keys(VEHICLES) as Id[];
 /** The steady speed that gets each vehicle through each stretch of the course made for it. `npx vite-node test/try.ts` prints them all. */
 const OWN = {
-  bicycle: [11, 7, 7, 8], motorbike: [8, 11, 9, 13, 11], skateboard: [9, 8, 8, 11], longboard: [7, 5, 7, 8], kickscooter: [6, 9, 7, 9], escooter: [6, 6, 9, 6], tandem: [9, 5, 9, 13], penny: [4, 8, 5, 4],
+  bicycle: [11, 7, 7, 8], motorbike: [8, 11, 9, 13, 11], skateboard: [9, 8, 8, 11], longboard: [7, 5, 7, 8], kickscooter: [6, 9, 7, 9], escooter: [6, 6, 9, 6], tandem: [9, 6, 9, 13], penny: [4, 8, 5, 4],
   chair: [8, 4, 6, 8], pogo: [1, 1, 1, 1], unicycle: [3, 3, 3, 3], tub: [5, 11, 6, 9], trolley: [6, 4, 9, 8], soapbox: [9, 8, 8, 8],
 } as Record<Id, number[]>;
 /** Who gets through each stretch between checkpoints, and at what steady speed. `npx vite-node test/courses.ts` prints the whole table. */

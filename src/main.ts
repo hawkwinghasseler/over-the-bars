@@ -1,3 +1,4 @@
+import { Trail } from './debug';
 import { hints, Input, permit, type Press } from './input';
 import ridersData from './data/riders.json';
 import vehiclesData from './data/vehicles.json';
@@ -73,10 +74,20 @@ function say(title: string, text: string, seconds = Infinity) { note.querySelect
 const command = permit(navigator.userAgent, 'brave' in navigator), code = $('deck').querySelector('code')!, copy = $('deck').querySelector('button')!;
 code.textContent = command; copy.addEventListener('click', () => { navigator.clipboard.writeText(command ?? '').then(() => { copy.textContent = 'Copied'; }).catch(() => { getSelection()?.selectAllChildren(code); }); });
 
+const trail = new Trail(), told = $('copied');
+let toldUntil = 0, waiting = '';
+function tellCopied(text: string, seconds: number) { told.textContent = text; told.hidden = false; toldUntil = performance.now() + seconds * 1000; }
+/** Puts where you are, and how you got there, on the clipboard. Some browsers only allow that on a key, click or touch, not on a gamepad button: then the next one does it. */
+function copyPlace(text: string) {
+  const done = () => { waiting = ''; tellCopied('Position copied', 2.5); }, refused = () => { waiting = text; tellCopied('Click, tap the screen or press a key to copy your position', 15); };
+  try { navigator.clipboard.writeText(text).then(done, refused); } catch { refused(); } // there is no clipboard at all on a page without https
+}
+for (const type of ['click', 'keydown'] as const) addEventListener(type, () => { if (waiting) copyPlace(waiting); });
 let jump = false, hinted = '', padded = '';
 const input = new Input(() => playing, (p) => {
   if (p === 'bail') jump = true;
   else if (p === 'retry') { if (game.finished) start(); else game.respawn(); note.hidden = true; }
+  else if (p === 'copy') copyPlace(trail.report(game, { level: choice.level, vehicle: choice.vehicle, rider: choice.rider }, { ...camera, high: scene.height / camera.zoom }));
   else if (p === 'menu') { input.clear(); if (playing) show(true); else ride(); }
   else steer(p);
 });
@@ -98,16 +109,17 @@ function frame(dt: number, c: Controls) {
   // The menu shows the chosen rider parked at the start.
   const steps = Math.round(dt / DT);
   for (let i = 0; i < steps; i++) { game.step(playing ? { ...c, eject: c.eject && i === 0 } : REST); }
+  if (playing) trail.note(game, c, dt);
   for (const e of game.drain()) {
     if (e.type === 'thud') scenery.puff(e.x, e.y, e.force);
     else if (e.type === 'smash') scenery.smash(e.x, e.y, game.vehicle.speed);
     else if (!playing) continue;
-    else if (e.type === 'checkpoint') say('Checkpoint', '', 1.2);
+    else if (e.type === 'checkpoint') say(`Checkpoint ${game.checkpoint}`, '', 1.2);
     else if (e.type === 'flip') say(`${['', '', 'Double ', 'Triple '][e.turns] ?? `${e.turns} × `}${e.back ? 'backflip' : 'front flip'}!`.replace(/^./, (a) => a.toUpperCase()), '', 1.4);
     else if (e.type === 'finish') say(`Finished in ${game.time.toFixed(1)} s`, `${game.crashes === 0 ? 'Not a single crash.' : `${game.crashes} ${game.crashes === 1 ? 'crash' : 'crashes'}.`} ${game.flips ? `${game.flips} ${game.flips === 1 ? 'flip' : 'flips'} landed. ` : ''}${input.device === 'pad' ? 'Y to ride again, Menu button for the menu.' : 'R to ride again, Esc for the menu.'}`);
   }
   if (playing && !game.rider.riding) say(CAUSE[game.cause!], `Thrown ${game.thrown.toFixed(1)} m. ${input.device === 'pad' ? 'Y' : 'R'} to try again.`);
-  if (performance.now() > noteUntil) note.hidden = true;
+  if (performance.now() > noteUntil) note.hidden = true; if (performance.now() > toldUntil) { told.hidden = true; waiting = ''; }
   const hint = hints(vehicles[choice.vehicle], input.device); if (hint !== hinted) $('keys').textContent = hinted = hint;
   $('clock').textContent = game.time.toFixed(1); $('crashes').textContent = `Crashes ${game.crashes}`;
 
