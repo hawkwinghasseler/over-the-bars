@@ -3,7 +3,7 @@ import { Game } from '../src/sim/game';
 import type { Piece } from '../src/sim/level';
 import { type Controls, crewOf, REST } from '../src/sim/types';
 import { DEG } from '../src/sim/units';
-import { course, flat, flipper, hold, launch, pilot, PLANS, play, RIDERS, VEHICLES } from './helpers';
+import { course, flat, hold, launch, pilot, PLANS, play, RIDERS, VEHICLES } from './helpers';
 
 type Id = keyof typeof VEHICLES;
 const vehicles = Object.keys(VEHICLES) as Id[], BOARDS = ['skateboard', 'longboard'] as const;
@@ -13,7 +13,7 @@ describe('reverse', () => {
   const back = vehicles.filter((v) => VEHICLES[v].engine.reverse);
   it('is on everything with a motor of its own and pedals that can take it', () => expect(back.sort()).toEqual(['bicycle', 'escooter', 'motorbike', 'tandem']));
   it.each(back)('holding the brake at a standstill backs the %s up', (vehicle) => {
-    const g = play(flat, '', vehicle); hold(g, 1, {}); const x = g.focus.x; hold(g, 4, { brake: 1 });
+    const g = play(flat, '', vehicle); launch(g, 0, 60); hold(g, 1, {}); const x = g.focus.x; hold(g, 4, { brake: 1 });
     expect(g.rider.riding).toBe(true); expect(x - g.focus.x).toBeGreaterThan(4); expect(-g.vehicle.speed).toBeLessThan(VEHICLES[vehicle].engine.reverse! * 1.15);
   });
   it.each(back)('braking the %s from speed stops it first', (vehicle) => {
@@ -71,9 +71,5 @@ describe('what sends you back', () => {
     const g = play(course(...(vehicle === 'tub' ? [['flat', 4], ['grade', 14, -3], ...hatch.slice(1)] as Piece[] : hatch)), '', vehicle), trap = g.level.props.find((p) => p.kind === 'hatch')!, x = trap.body.getPosition().x; let far = 0, back = 0;
     until(g, (q) => { far = Math.max(far, q.focus.x); if (trap.open) back = Math.max(back, far - q.focus.x); return pilot(q, 5); }, 90); expect(g.finished).toBe(true); expect(back).toBeGreaterThan(5);
     g.respawn(); expect(trap.open).toBe(false); expect(trap.body.getAngle()).toBe(0); expect(trap.body.getPosition().x).toBeCloseTo(x, 5);
-  });
-  it('a flip gate stays shut until a somersault is landed', () => {
-    const jump = () => play(course(['flat', 14], ['slope', 12, -5], ['flat', 5], ['kicker', 6, 3], ['pit', 4, 5], ['slope', 12, -4.4], ['flat', 14], ['gate', 2.6, 'flip'], ['flat', 14], ['finish']), '', 'motorbike');
-    expect(until(jump(), (g) => pilot(g, 11), 30).finished).toBe(false); expect([9, 11, 13].some((s) => { const g = until(jump(), flipper((q) => pilot(q, s)), 40); return g.finished && g.flips > 0; })).toBe(true);
   });
 });

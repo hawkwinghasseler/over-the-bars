@@ -114,7 +114,7 @@ function frame(dt: number, c: Controls) {
   const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
   for (const c of [scene, front]) if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
   const f = game.focus, v = (game.rider.riding ? game.vehicle.chassis : game.rider.body.torso).getLinearVelocity(), speed = Math.hypot(v.x, v.y);
-  const zoom = playing ? h / (6 + Math.min(speed, 18) * 0.3) : h / 4.6, k = 1 - Math.exp(-dt * 5), slow = 1 - Math.exp(-dt * 1.8);
+  const zoom = playing ? h / ((game.level.marks.length ? 10.5 : 6) + Math.min(speed, 18) * 0.3) : h / 4.6, k = 1 - Math.exp(-dt * 5), slow = 1 - Math.exp(-dt * 1.8);
   const aside = playing || innerWidth < 800 ? 0 : 200 * dpr; // keep clear of the menu
   camera.zoom = mix(camera.zoom, zoom, slow);
   camera.x = mix(camera.x, f.x + (playing ? 1.2 + v.x * 0.22 : 0.05) - aside / zoom, k); camera.y = mix(camera.y, f.y + (playing ? 1 : 0.55), k);
@@ -133,4 +133,4 @@ requestAnimationFrame(function loop(now) {
   requestAnimationFrame(loop);
 });
 // For the browser check: lets a script play frame by frame.
-Object.assign(window, { play: { input, get game() { return game; }, choice, ride: () => show(false), frame: (dt: number, c: Controls) => { manual = true; frame(dt, c); } } });
+Object.assign(window, { play: { input, get game() { return game; }, choice, ride: () => show(false), /** Draws the scene as seen from so far off, this many metres high. */ look: (dx: number, dy: number, high: number) => { manual = true; const f = game.focus; Object.assign(camera, { x: f.x + dx, y: f.y + dy, zoom: scene.height / high }); scenery.draw(game, scene.width, scene.height, camera, 0); figures.draw(game, scene.width, scene.height, camera, 0); }, frame: (dt: number, c: Controls) => { manual = true; frame(dt, c); } } });

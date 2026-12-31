@@ -160,12 +160,13 @@ export class Vehicle {
     }
     this.effort = 0; this.ready ||= !!(c.throttle || c.brake || c.lean || c.stance);
     const braking = engine.thrust && !this.parked ? 0 : c.brake, back = (engine.reverse || this.spec.turns) && braking > 0.5 && c.throttle === 0 && !this.parked && !this.loose ? (engine.reverse ?? 1) : 0;
-    this.halted = back && (this.halted > PAUSE || Math.abs(this.speed) < 0.3) ? this.halted + dt : 0; const reversing = this.halted > PAUSE && !this.spec.turns; if (this.spec.turns && this.halted > PAUSE) { this.turning = true; this.halted = -Infinity; } // once for each press
+    this.halted = back && (this.halted > PAUSE || this.speed < 0.3) ? this.halted + dt : 0; if (back && !this.spec.turns && this.speed < -0.8) this.halted = Infinity; // already rolling backwards: straight into reverse
+    const reversing = this.halted > PAUSE && !this.spec.turns; if (this.spec.turns && this.halted > PAUSE) { this.turning = true; this.halted = -Infinity; } // once for each press
     for (const w of this.wheels) {
       this.suspend(w);
       const spin = Math.abs(w.joint.getJointSpeed()), r = w.spec.radius / ART;
       let speed = 0, torque = engine.drag;
-      if (reversing) { if (w.spec.drive) { speed = back / r; torque = engine.torque * 0.7 * braking; } }
+      if (reversing) { if (w.spec.drive) { speed = back / r; torque = Math.min(engine.torque, engine.power / Math.max(spin, 1)) * braking; } }
       else if (braking > 0) torque = brake * braking;
       else if (pedals && w.spec.drive) {
         // The clutch: the legs have to catch up with the wheel before they push it, and past their own top speed they only spin.
