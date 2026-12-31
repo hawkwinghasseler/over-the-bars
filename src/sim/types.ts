@@ -32,6 +32,8 @@ export interface Place {
   posture: Postures;
   /** Pull (N) at which the hands or the seat let go. */
   hold: { hands: number; seat: number };
+  /** In a basket, only holding on a little. Pulled up out of it harder than `lift`, or along it harder than `side` (N), this rider comes loose and tumbles about, and gets back into place after landing in the basket again. `basket` is where the hips count as in it: left, bottom, right, top. */
+  loose?: { lift: number; side: number; basket: [number, number, number, number] };
 }
 export interface VehicleSpec extends Place {
   name: string; art: string; blurb: string; mass: number; hull: P[][]; wheels: WheelSpec[];

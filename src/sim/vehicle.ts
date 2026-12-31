@@ -57,6 +57,8 @@ export class Vehicle {
   load: () => { x: number; y: number; vx: number; vy: number; mass: number; /** How fast the whole of it turns, radians a second. */ spin: number } = () => { const p = this.chassis.getWorldCenter(), v = this.chassis.getLinearVelocity(); return { x: p.x, y: p.y, vx: v.x, vy: v.y, mass: this.spec.mass, spin: this.chassis.getAngularVelocity() }; };
   /** Nobody is touching it: the rider has jumped off and means to land on it again. */
   empty = false;
+  /** 0..1: how many of the crew are holding on. Only they can lean it. */
+  aboard = 1;
   /** The rider has come off for good: it only rolls and falls from here. */
   loose = false;
   /** Seconds the brake has been held at a standstill. After a moment that means backwards. */
@@ -192,7 +194,7 @@ export class Vehicle {
     // Up on the tail, power shuffles the board along, to get it right to the edge of a ramp.
     if (this.perched > 0.9 && c.throttle && this.touching(this.chassis)) this.chassis.applyForceToCenter({ x: this.way * clamp((SHUFFLE - this.going) * 4000, 0, 700) * c.throttle, y: 0 }, true);
     // The rider's shift of weight is simulated for real; this extra twist is what makes the pitch controllable in the air. Nothing else ever turns a vehicle.
-    if (c.lean) this.chassis.applyTorque(-c.lean * leanTorque * (c.lean * this.way < 0 && this.perched ? 0 : 1) * (this.resting ? 1 : (this.spec.airLean ?? 1)) * (1 + (this.spec.rein ?? 0) * Math.max(0, -Math.sign(c.lean) * this.load().vx)), true);
+    if (c.lean) this.chassis.applyTorque(-c.lean * this.aboard * leanTorque * (c.lean * this.way < 0 && this.perched ? 0 : 1) * (this.resting ? 1 : (this.spec.airLean ?? 1)) * (1 + (this.spec.rein ?? 0) * Math.max(0, -Math.sign(c.lean) * this.load().vx)), true);
     if (this.spec.sway && this.ready) this.chassis.applyTorque(-this.load().spin * this.spec.sway * (engine.pogo || this.wheels.some((w) => this.onGround(w)) ? 1 : 0.3), true); // arms out: tips slower, but never back up. A pogo stick is mostly steered in the air, the rest should still turn there
     const drive = this.wheels.find((w) => w.spec.drive); if (braking > 0) this.legs = 0;
     if (pedals && drive) { if (pedals.fixed) this.crank = drive.body.getAngle() - this.chassis.getAngle(); else this.crank -= this.legs * dt; }
