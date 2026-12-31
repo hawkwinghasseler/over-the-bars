@@ -145,6 +145,8 @@ export class Vehicle {
   onGround(wheel: Wheel) { return this.touching(wheel.body); }
   /** Whether any of it rests on something, the tail or the frame included. */
   get resting() { return this.wheels.some((w) => this.onGround(w)) || this.touching(this.chassis); }
+  /** The frame itself is on the ground, not just the wheels. */
+  get grounded() { return this.touching(this.chassis); }
   private touching(body: Body) {
     for (let c = body.getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && ![c.contact.getFixtureA(), c.contact.getFixtureB()].some((f) => f.getFilterCategoryBits() === HIT.rider)) return true;
     return false;

@@ -183,6 +183,12 @@ export class Rider {
   /** Came down somewhere the board is not. */
   get missed() { return this.riding && this.aloft && (this.flying > 3 || (this.flying > 0.3 && this.vehicle.chassis.getLocalPoint(this.body.torso.getPosition()).y * ART < 250)); }
 
+  /** Some part of the body is on the ground, or on something standing there. */
+  get grounded() {
+    for (const n of LIMBS) for (let c = this.body[n].getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && c.contact.isEnabled() && [c.contact.getFixtureA(), c.contact.getFixtureB()].some((f) => f.getFilterCategoryBits() & ~(HIT.rider | HIT.vehicle))) return true;
+    return false;
+  }
+
   /** What this rider's feet are doing. */
   get stance() { const { crank, lifted, stroke, kicking, groundLine } = this.vehicle; return { spec: this.place, size: this.plan.size, crank, lifted, stroke, kicking, groundLine }; }
 

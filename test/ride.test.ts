@@ -263,3 +263,9 @@ it('starting again leaves nothing behind', () => {
   for (let i = 0; i < 5; i++) { for (let k = 0; k < 60; k++) g.step({ ...REST, throttle: 1 }); g.crash('jumped'); g.respawn(); }
   expect([g.world.getBodyCount(), g.world.getJointCount()]).toEqual([n, j]);
 });
+
+it.each([[0.3, 0.4], [0.3, 1], [0.45, 0.4], [0.45, 1], [0.6, 1], [0.9, 1]])('a unicyclist on their back cannot pedal on along the ground (leaning back for %d s, then %d forward)', (back, lean) => {
+  const g = play(flat, '', 'unicycle'); let over = 0, most = 0;
+  for (let i = 0; i < seconds(12) && g.rider.riding; i++) { g.step({ ...REST, throttle: 1, lean: g.time < back ? -1 : lean }); over = Math.cos(g.vehicle.chassis.getAngle()) < 0.35 ? over + 1 / 120 : 0; most = Math.max(most, over); }
+  expect(g.rider.riding).toBe(false); expect(most).toBeLessThan(2.5); // it used to go on for good, 25 m in 12 seconds
+});

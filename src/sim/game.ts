@@ -111,9 +111,9 @@ export class Game {
     if (this.knock) this.crash(this.knock.cause);
     if (this.riders.map((r) => r.overloaded(DT)).includes(true)) this.crash('grip');
     if (this.rider.missed) this.crash('missed');
-    // Lying on its side or back and going nowhere is a fall, even if nothing hit hard.
+    // Lying on its side or back and going nowhere is a fall, even if nothing hit hard. So is being pushed or sliding along like that, with the frame or the rider's body on the ground.
     // A wheel may still be touching, and a struggling rider keeps it twitching.
-    const { chassis, empty } = this.vehicle, l = this.vehicle.load(), down = !empty && Math.cos(chassis.getAngle()) < 0.35 && Math.hypot(l.vx, l.vy) < 0.8;
+    const { chassis, empty } = this.vehicle, l = this.vehicle.load(), down = !empty && Math.cos(chassis.getAngle()) < 0.35 && (Math.hypot(l.vx, l.vy) < 0.8 || this.vehicle.grounded || this.riders.some((r) => r.grounded));
     this.lying = down ? this.lying + DT : Math.max(0, this.lying - 2 * DT); if (this.lying > 1) this.crash('toppled');
     this.knock = null;
     for (const q of this.smashed) { const p = q.body.getPosition(); this.events.push({ type: 'smash', x: p.x, y: p.y }); this.level.smash(q); }
