@@ -114,7 +114,7 @@ function frame(dt: number, c: Controls) {
     if (e.type === 'thud') scenery.puff(e.x, e.y, e.force);
     else if (e.type === 'smash') scenery.smash(e.x, e.y, game.vehicle.speed);
     else if (!playing) continue;
-    else if (e.type === 'checkpoint') say('Checkpoint', '', 1.2);
+    else if (e.type === 'checkpoint') say(`Checkpoint ${game.checkpoint}`, '', 1.2);
     else if (e.type === 'flip') say(`${['', '', 'Double ', 'Triple '][e.turns] ?? `${e.turns} × `}${e.back ? 'backflip' : 'front flip'}!`.replace(/^./, (a) => a.toUpperCase()), '', 1.4);
     else if (e.type === 'finish') say(`Finished in ${game.time.toFixed(1)} s`, `${game.crashes === 0 ? 'Not a single crash.' : `${game.crashes} ${game.crashes === 1 ? 'crash' : 'crashes'}.`} ${game.flips ? `${game.flips} ${game.flips === 1 ? 'flip' : 'flips'} landed. ` : ''}${input.device === 'pad' ? 'Y to ride again, Menu button for the menu.' : 'R to ride again, Esc for the menu.'}`);
   }

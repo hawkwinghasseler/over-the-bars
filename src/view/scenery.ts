@@ -43,7 +43,7 @@ export class Scenery {
     const left = cam.x - w / 2 / cam.zoom - 2, right = cam.x + w / 2 / cam.zoom + 2, seen = (x: number) => x > left && x < right;
     this.beside(g.level, left, right, s.sky[0]);
     const { marks } = g.level, end = marks.length ? marks[marks.length - 1] : { x: g.level.finish, y: g.level.heightAt(g.level.finish) };
-    g.level.checkpoints.slice(1).forEach((x, i) => seen(x) && this.flag(x, marks.length ? marks[i + 1].y : g.level.heightAt(x), g.checkpoint > i ? '#3f9a5f' : marks.length && g.checkpoint === i ? '#f6c945' : '#f6ead0')); // on a built course the next one stands out
+    g.level.checkpoints.slice(1).forEach((x, i) => seen(x) && this.flag(x, marks.length ? marks[i + 1].y : g.level.heightAt(x), g.checkpoint > i ? '#3f9a5f' : marks.length && g.checkpoint === i ? '#f6c945' : '#f6ead0', i + 1)); // on a built course the next one stands out
     if (seen(end.x)) this.finish(end.x - (marks.length ? 1.6 : 0), end.y);
     this.ground(g, left, right, cam.y - h / cam.zoom, s.ground, place);
     for (const r of g.level.routes) if (r.top[0].x < right && r.top[r.top.length - 1].x > left) this.route(g, r, place.route);
@@ -207,9 +207,10 @@ export class Scenery {
     c.restore();
   }
 
-  private flag(x: number, y: number, colour: string) {
+  private flag(x: number, y: number, colour: string, n: number) {
     const { c } = this; c.strokeStyle = INK; c.lineWidth = 0.07; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 2.3); c.stroke();
-    c.fillStyle = colour; c.lineWidth = 0.035; c.beginPath(); c.moveTo(x, y + 2.3); c.lineTo(x + 0.95, y + 2); c.lineTo(x, y + 1.7); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = colour; c.lineWidth = 0.035; c.beginPath(); c.moveTo(x, y + 2.35); c.lineTo(x + 1.35, y + 1.95); c.lineTo(x, y + 1.55); c.closePath(); c.fill(); c.stroke();
+    c.save(); c.translate(x + 0.36, y + 1.94); c.scale(0.01, -0.01); c.fillStyle = INK; c.font = '800 46px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), 0, 0); c.restore();
   }
   private finish(x: number, y: number) {
     const { c } = this, n = 10, s = 0.32; c.strokeStyle = INK; c.lineWidth = 0.09;

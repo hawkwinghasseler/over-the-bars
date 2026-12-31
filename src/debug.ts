@@ -19,7 +19,7 @@ export class Trail {
   /** Once a frame. */
   note(g: Game, c: Controls, dt: number) {
     if (g !== this.game) { this.rows = []; this.clock = 0; this.game = g; this.vehicle = g.vehicle; this.crashed = null; }
-    if (g.vehicle !== this.vehicle) { this.vehicle = g.vehicle; this.crashed = null; this.rows.push({ at: this.clock, text: `-- back to checkpoint ${g.checkpoint + 1}` }); }
+    if (g.vehicle !== this.vehicle) { this.vehicle = g.vehicle; this.crashed = null; this.rows.push({ at: this.clock, text: `-- back to ${g.checkpoint ? `flag ${g.checkpoint}` : 'the start'}` }); }
     if (this.crashed !== null && this.clock > this.crashed + LYING) return; // keep how it came about, however long they lie there
     this.clock += dt;
     const crash = !g.rider.riding && this.crashed === null, last = this.rows[this.rows.length - 1];
@@ -33,11 +33,11 @@ export class Trail {
   }
 
   report(g: Game, chosen: { level: string; vehicle: string; rider: string }, view: { x: number; y: number; high: number }) {
-    const { level } = g, v = g.vehicle, p = v.chassis.getPosition(), s = v.chassis.getLinearVelocity(), total = (level.marks.length || level.checkpoints.length + 1), body = g.rider.body.torso.getPosition();
+    const { level } = g, v = g.vehicle, p = v.chassis.getPosition(), s = v.chassis.getLinearVelocity(), flags = level.checkpoints.length - 1, body = g.rider.body.torso.getPosition();
     const to = level.marks[g.checkpoint + 1], next = level.marks.length ? to && `${n(to.x)}, ${n(to.y)}` : `x ${n(level.checkpoints[g.checkpoint + 1] ?? level.finish)}`;
     return ['```', `Over the Bars, build ${__BUILD__}`,
       `course ${chosen.level} (${level.spec.name}), ${chosen.vehicle}, rider ${chosen.rider || 'own'}`,
-      `checkpoint ${g.checkpoint + 1} of ${total}, next at ${next || 'none'}, time ${n(g.time, 1)} s, crashes ${g.crashes}, ${g.finished ? 'finished' : g.rider.riding ? 'riding' : `off: ${g.cause}`}`,
+      `last flag ${g.checkpoint || 'none'} of ${flags}, next at ${next || 'none'}, time ${n(g.time, 1)} s, crashes ${g.crashes}, ${g.finished ? 'finished' : g.rider.riding ? 'riding' : `off: ${g.cause}`}`,
       `vehicle at ${n(p.x)}, ${n(p.y)}, tilt ${degrees(v.chassis.getAngle())} deg, speed ${n(s.x, 1)}, ${n(s.y, 1)}, spin ${n(v.chassis.getAngularVelocity(), 1)} rad/s, facing ${v.way > 0 ? 'right' : 'left'}`,
       ...(g.rider.riding ? [] : [`rider at ${n(body.x)}, ${n(body.y)}`]),
       `view centre ${n(view.x, 1)}, ${n(view.y, 1)}, ${n(view.high, 1)} m high`,

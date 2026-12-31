@@ -73,3 +73,8 @@ describe('what sends you back', () => {
     g.respawn(); expect(trap.open).toBe(false); expect(trap.body.getAngle()).toBe(0); expect(trap.body.getPosition().x).toBeCloseTo(x, 5);
   });
 });
+
+it.each(Object.keys(VEHICLES).filter((v) => VEHICLES[v as keyof typeof VEHICLES].feet.kind !== 'deck') as (keyof typeof VEHICLES)[])('legs on pedals or pegs cannot catch on a ramp and throw the %s into the air, but land like the rest after a spill', (vehicle) => {
+  const g = play(course(['flat', 60], ['finish']), '', vehicle), masks = () => g.riders.flatMap((r) => (['thigh_n', 'shin_n', 'thigh_f', 'shin_f'] as const).map((l) => r.body[l].getFixtureList()!.getFilterMaskBits()));
+  expect(masks().every((m) => m === 0)).toBe(true); g.crash('jumped'); expect(masks().every((m) => m > 0)).toBe(true);
+});
