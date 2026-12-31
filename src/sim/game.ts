@@ -13,7 +13,7 @@ const DRAGGED = 0.4;
 const CRATE = 7;
 /** How much of a full turn counts as a flip, and how long it has to be ridden out for. */
 const FLIP = 0.8, STUCK = 0.35;
-export type CrashCause = 'head' | 'body' | 'grip' | 'jumped' | 'fell' | 'missed' | 'toppled';
+export type CrashCause = 'head' | 'body' | 'grip' | 'jumped' | 'fell' | 'missed' | 'lost' | 'toppled';
 export type GameEvent = { type: 'crash'; cause: CrashCause } | { type: 'thud'; x: number; y: number; force: number; rider: boolean } | { type: 'smash'; x: number; y: number } | { type: 'flip'; turns: number; back: boolean } | { type: 'checkpoint' } | { type: 'finish' };
 
 export interface Member { spec: RiderSpec; plan: BodyPlan }
@@ -60,6 +60,7 @@ export class Game {
       if (force > CRATE) for (const q of this.level.props) if (q.kind === 'crate' && (q.body === a || q.body === b) && this.moving(q.body === a ? b : a)) this.smashed.add(q);
       const at = contact.getWorldManifold(null)?.points[0];
       if (at && force > 25) this.events.push({ type: 'thud', x: at.x, y: at.y, force, rider: !!limb });
+      if (limb?.rider.tossed && [contact.getFixtureA(), contact.getFixtureB()].some((f) => f.getFilterCategoryBits() === HIT.vehicle)) return; // bumping about in the basket is part of the fun
       const edge = this.level.props.some((q) => q.kind === 'sign' && (q.body === a || q.body === b)) ? 0.6 : 1; // a sign's edge hurts more than the ground
       if (limb?.part === 'head' && force > who.headHit * edge) this.knock = { cause: 'head' };
       else if (limb?.part === 'torso' && force > who.bodyHit) this.knock ??= { cause: 'body' };
@@ -107,13 +108,14 @@ export class Game {
 
   step(input: Controls) {
     const c = this.rider.riding && !this.finished ? this.vehicle.settle(input, DT) : { ...REST, brake: this.finished ? 1 : 0 };
-    this.vehicle.parked = this.finished; this.vehicle.step(c, DT); if (this.vehicle.turning) this.turnRound(); for (const r of this.riders) r.step(c, DT);
+    this.vehicle.aboard = this.riders.filter((r) => !r.tossed || r.clinging).length / this.riders.length; this.vehicle.parked = this.finished; this.vehicle.step(c, DT); if (this.vehicle.turning) this.turnRound(); for (const r of this.riders) r.step(c, DT);
     this.level.step(DT); this.world.step(DT, 20, 14);
     if (!this.finished) this.time += DT;
     if (c.eject) this.crash('jumped');
     if (this.knock) this.crash(this.knock.cause);
     if (this.riders.map((r) => r.overloaded(DT)).includes(true)) this.crash('grip');
     if (this.rider.missed) this.crash('missed');
+    if (this.riders.some((r) => r.lost)) this.crash('lost');
     // Lying on its side or back and going nowhere is a fall, even if nothing hit hard.
     // A wheel may still be touching, and a struggling rider keeps it twitching.
     const { chassis, empty } = this.vehicle, l = this.vehicle.load(), over = !empty && Math.cos(chassis.getAngle()) < 0.35, still = over && Math.hypot(l.vx, l.vy) < 0.8;

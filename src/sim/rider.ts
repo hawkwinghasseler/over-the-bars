@@ -88,12 +88,19 @@ export class Rider {
   private stance01 = 0;
   /** Jumped off the board, and about to land on it again. */
   aloft = false;
+  /** Shaken loose in the basket, and tumbling about in or above it. */
+  tossed = false;
+  /** Seconds lying quietly in the basket, and since getting back into place. */
+  private settled = 0;
+  private back = 0;
   private flying = 0;
   /** 0..1: up on the tail. */
   private perch = 0;
   private freely = false;
   /** How far hips and feet were from their places when they landed on the board; fades away. */
-  private off: { hip: P; feet: [P, P] } = { hip: [0, 0], feet: [[0, 0], [0, 0]] };
+  private off: { hip: P; feet: [P, P]; hands: [P, P] } = { hip: [0, 0], feet: [[0, 0], [0, 0]], hands: [[0, 0], [0, 0]] };
+  /** How fast that fades, a second. */
+  private ease = 9;
   /** Hop: how crouched, 0..1, and seconds of push and tuck left. */
   private crouch = 0;
   private hopping = 0;
@@ -104,6 +111,7 @@ export class Rider {
   /** The part of the rider's weight the seat carries at rest, N. */
   private weight: number;
   private pull = { hands: 0, seat: 0 };
+  private net: [number, number] = [0, 0];
   private overlaps = new Map<Fixture, Set<Fixture>>();
 
   constructor(private world: World, readonly spec: RiderSpec, readonly plan: BodyPlan, private vehicle: Vehicle, readonly place: Place = vehicle.spec) {
@@ -178,8 +186,41 @@ export class Rider {
     const low = (at[0][1] + at[1][1] - feet[0][1] - feet[1][1]) / 2;
     if (this.flying > 0.12 && torso.getLinearVelocity().y < chassis.getLinearVelocity().y && low < 30 && low > -260 && Math.abs(hip[0] - want[0]) < 270 && Math.abs(wrap(chassis.getAngle())) < 0.7) {
       this.aloft = this.vehicle.empty = false; this.climbOn(hip, at); this.rest(); this.folded = 0; this.lean = this.stance01 = 0;
-      const gap = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1]]; this.off = { hip: gap(hip, want), feet: [gap(at[0], feet[0]), gap(at[1], feet[1])] };
+      const gap = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1]]; this.off = { hip: gap(hip, want), feet: [gap(at[0], feet[0]), gap(at[1], feet[1])], hands: [[0, 0], [0, 0]] };
     }
+  }
+  /** Shaken out of place: a ragdoll in the basket, that it can bump and carry along, clinging to the rim until the hands are pulled off it too. */
+  private toss() {
+    for (const j of [this.seat, ...this.feet]) this.world.destroyJoint(j);
+    this.feet = []; this.pull.hands = 0; this.tossed = true; this.flying = this.settled = 0; for (const j of this.joints) j.setMotorSpeed(0); this.meetVehicle();
+  }
+  /** A point of the body as seen from the vehicle, in art units, as if facing right. */
+  private onVehicle(b: Body, x = 0): P { const p = this.vehicle.chassis.getLocalPoint(b.getWorldPoint({ x: x / ART, y: 0 })); return [this.way * p.x * ART, p.y * ART]; }
+  /** Back in the basket and lying still in it for a moment: up again, and back to where they were. */
+  private tumble(dt: number) {
+    this.flying += dt;
+    const { torso } = this.body, { chassis } = this.vehicle, hip = this.onVehicle(torso), [x0, y0, x1, y1] = this.place.loose!.basket, v = torso.getLinearVelocity(), w = chassis.getLinearVelocityFromWorldPoint(torso.getPosition());
+    this.settled = hip[0] > x0 && hip[0] < x1 && hip[1] > y0 && hip[1] < y1 && Math.hypot(v.x - w.x, v.y - w.y) < 1.5 && Math.cos(chassis.getAngle()) > 0.35 && (this.settled > 0 || this.landed) ? this.settled + dt : 0;
+    if (this.settled < 0.15 || this.flying < 0.3) return;
+    const { grip } = this.place, to = postureAt(this.place.posture, this.lean, this.stance01).hip, feet = footholds(this.stance), at = (['shin_n', 'shin_f'] as const).map((n) => this.onVehicle(this.body[n], this.plan.shin)) as [P, P], hands = (['farm_n', 'farm_f'] as const).map((n) => this.onVehicle(this.body[n], this.plan.farm)) as [P, P];
+    const gap = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1]], held = this.hands.length > 0;
+    this.tossed = false; this.back = this.folded = 0; this.ease = 4; this.overlaps.clear();
+    for (const name of LIMBS) for (let f = this.body[name].getFixtureList(); f; f = f.getNext()) if (!f.isSensor()) f.setFilterData({ groupIndex: 0, categoryBits: HIT.rider, maskBits: HIT.ground | HIT.prop | HIT.rail });
+    this.climbOn(hip, at); if (grip && !held) this.hands = (['farm_n', 'farm_f'] as const).map((n, i) => this.hold(this.body[n], hands[i], [this.plan.farm, 0]));
+    this.off = { hip: gap(hip, to), feet: [gap(at[0], feet[0]), gap(at[1], feet[1])], hands: grip && !held ? [gap(hands[0], grip), gap(hands[1], grip)] : [[0, 0], [0, 0]] };
+  }
+  /** Some part of the body is on the vehicle. */
+  private get landed() {
+    for (const n of LIMBS) for (let c = this.body[n].getContactList(); c; c = c.next ?? null) if (c.contact.isTouching() && c.contact.isEnabled() && [c.contact.getFixtureA(), c.contact.getFixtureB()].some((f) => f.getFilterCategoryBits() === HIT.vehicle)) return true;
+    return false;
+  }
+  /** Out of place, but the hands still have the rim. */
+  get clinging() { return this.tossed && this.hands.length > 0; }
+  /** Out of the basket for good: beside or under it, or left behind. */
+  get lost() {
+    if (!this.riding || !this.tossed) return false;
+    const hip = this.onVehicle(this.body.torso), [x0, y0, x1] = this.place.loose!.basket;
+    return Math.hypot(...hip) > 3 * ART || ((hip[0] < x0 - 120 || hip[0] > x1 + 120 || hip[1] < y0 - 60) && this.down);
   }
   /** Legs stop holding a pose of their own, as at the start: on the vehicle, seat and feet place them. */
   private rest() { for (const leg of LEGS) leg.forEach((i, k) => { this.joints[i].setMaxMotorTorque(k ? 4 : 5); this.joints[i].setMotorSpeed(0); }); }
@@ -214,10 +255,10 @@ export class Rider {
   step(c: Controls, dt: number) {
     if (!this.riding) { this.loose += dt; if (this.loose < 2.5) this.relax(); return; }
     { const v = this.body.torso.getLinearVelocity(), k = -0.22 * (1 + 0.5 * c.stance) * this.plan.size ** 2 * v.length(); const l = this.vehicle.load(); this.body.torso.applyForce({ x: v.x * k, y: v.y * k }, { x: l.x, y: l.y }, true); } // the wind: less of it when tucked down. It pushes on the middle of everything, or it would turn the vehicle upright like a shuttlecock
-    this.look(); c = this.way > 0 ? c : { ...c, lean: -c.lean }; if (this.aloft) { this.fly(c, dt); return; }
+    this.look(); c = this.way > 0 ? c : { ...c, lean: -c.lean }; if (this.aloft) { this.fly(c, dt); return; } if (this.tossed) { this.tumble(dt); return; } this.back += dt;
     this.lean += clamp(c.lean - this.lean, -5 * dt, 5 * dt); this.stance01 += clamp(c.stance - this.stance01, -6 * dt, 6 * dt);
-    const p = this.stall(postureAt(this.place.posture, this.lean, this.stance01), c, dt), fade = Math.exp(-dt * 9), { off } = this;
-    for (const q of [off.hip, ...off.feet] as [number, number][]) { q[0] *= fade; q[1] *= fade; }
+    const p = this.stall(postureAt(this.place.posture, this.lean, this.stance01), c, dt), fade = Math.exp(-dt * this.ease), { off } = this;
+    for (const q of [off.hip, ...off.feet, ...off.hands] as [number, number][]) { q[0] *= fade; q[1] *= fade; }
     if (!this.place.grip) this.balance(c);
     // Folding up is a squat: the hips go back as the chest comes forward, which keeps the weight over the feet.
     const squat = this.hopping > 0 ? 0 : clamp(this.folded / this.legs.travel, 0, 1);
@@ -231,6 +272,7 @@ export class Rider {
     else if (this.hopping > 0) springJoint(this.seat, SEATED.spring, SEATED.give); // tucking pulls the vehicle up after the rider
     else springJoint(this.seat, legs.spring * (1 + squash * squash), closing > 0 ? Math.min(legs.give, legs.brace / closing) : legs.rise);
     footholds(this.stance).forEach((f, i) => this.move(this.feet[i], add(f, off.feet[i])));
+    if (this.place.loose && this.place.grip) this.hands.forEach((h, i) => this.move(h, add(this.place.grip!, off.hands[i])));
     const { push } = this.vehicle;
     if (push) { const a = this.vehicle.chassis.getAngle() + (this.way > 0 ? 0 : Math.PI); this.body.torso.applyForce({ x: Math.cos(a) * push, y: Math.sin(a) * push }, this.body.torso.getPosition(), true); }
     const want = (90 - p.lean - legs.fold * squat) * DEG, now = this.side(this.body.torso) - this.way * this.vehicle.chassis.getAngle();
@@ -254,6 +296,12 @@ export class Rider {
   /** After each physics step: true when the pull on the hands or seat is more than the rider can hold. */
   overloaded(dt: number) {
     if (!this.riding || this.aloft) return false;
+    if (this.tossed) {
+      this.pull.hands = mix(this.pull.hands, Math.max(0, ...this.hands.map((j) => j.getReactionForce(1 / dt).length())), 0.2);
+      if (this.pull.hands > this.place.hold.hands * this.spec.grip) { for (const j of this.hands) this.world.destroyJoint(j); this.hands = []; }
+      return false;
+    }
+    if (this.place.loose) { this.slip(dt); return false; }
     const force = (j: RevoluteJoint | WheelJoint) => { const f = j.getReactionForce(1 / dt); return Math.hypot(f.x, f.y); };
     // Averaged over a few steps: a single-step spike is the solver, not the landing.
     this.pull.hands = mix(this.pull.hands, Math.max(0, ...this.hands.map(force)), 0.2);
@@ -261,14 +309,21 @@ export class Rider {
     const { hands, seat } = this.place.hold;
     return this.pull.hands > hands * this.spec.grip || this.pull.seat > seat * this.spec.grip;
   }
+  /** Comes loose when the vehicle has to hold this rider down, or drag them along, harder than they hold on. */
+  private slip(dt: number) {
+    let x = 0, y = 0; for (const j of [this.seat, ...this.hands, ...this.feet]) { const f = j.getReactionForce(1 / dt); x += f.x; y += f.y; }
+    const { lift, side } = this.place.loose!, f = this.vehicle.chassis.getLocalVector({ x, y }), k = this.spec.grip;
+    this.net[0] = mix(this.net[0], f.x, 0.2); this.net[1] = mix(this.net[1], f.y, 0.2);
+    if (this.back > 0.6 && (this.net[1] < -lift * k || Math.abs(this.net[0]) > side * k)) this.toss();
+  }
   get strain() { return { ...this.pull }; }
 
   letGo(push = 0) {
     if (!this.riding) return;
     this.riding = false;
     this.scuff(true); for (const j of this.joints) j.setMotorSpeed(0);
-    for (const j of this.aloft ? this.hands : [this.seat, ...this.hands, ...this.feet]) this.world.destroyJoint(j);
-    this.aloft = false; this.meetVehicle();
+    for (const j of this.aloft || this.tossed ? this.hands : [this.seat, ...this.hands, ...this.feet]) this.world.destroyJoint(j);
+    this.aloft = this.tossed = false; this.meetVehicle();
     if (push) { // jumping clear: the rider goes up, the vehicle is pushed down
       const a = this.vehicle.chassis.getAngle(), { grip, feet } = this.place, inside = this.vehicle.spec.solid === 'all', up = push * (inside && grip ? 2.3 : grip || feet.kind !== 'deck' ? 1.8 : 1), back = (this.vehicle.spec.bail ?? (grip || feet.kind !== 'deck' ? 23 : 0)) * DEG; // up and back, to clear the saddle or the side
       const tilt = a + this.way * back, j = { x: -Math.sin(tilt) * up, y: Math.cos(tilt) * up };
@@ -349,14 +404,14 @@ export class Rider {
     const all = this.vehicle.spec.solid === 'all';
     for (const name of LIMBS) {
       this.body[name].setBullet(all); // the sides are thin
-      if (all || name === 'torso' || name === 'head') for (let f = this.body[name].getFixtureList(); f; f = f.getNext()) f.setFilterData({ groupIndex: 0, categoryBits: HIT.rider, maskBits: HIT.ground | HIT.prop | HIT.rail | HIT.vehicle });
+      if (all || name === 'torso' || name === 'head') for (let f = this.body[name].getFixtureList(); f; f = f.getNext()) if (!f.isSensor()) f.setFilterData({ groupIndex: 0, categoryBits: HIT.rider, maskBits: HIT.ground | HIT.prop | HIT.rail | HIT.vehicle });
     }
   }
   /** Parts that already overlapped when the rider came off pass through each other until they have separated, or they would be flung apart. */
   passes(mine: Fixture, theirs: Fixture, depth: number) {
     const through = this.overlaps.get(mine);
     if (through?.has(theirs)) return true;
-    if (this.loose > 0.03 || depth < 0.03) return false;
+    if ((this.tossed ? this.flying : this.loose) > 0.03 || depth < 0.03) return false;
     this.overlaps.set(mine, (through ?? new Set()).add(theirs)); return true;
   }
   parted(mine: Fixture, theirs: Fixture) { this.overlaps.get(mine)?.delete(theirs); }

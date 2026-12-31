@@ -67,7 +67,7 @@ function ride() {
 }
 menu.addEventListener('submit', (e) => { e.preventDefault(); ride(); });
 
-const CAUSE: Record<CrashCause, string> = { head: 'Landed on your head', body: 'Took it in the ribs', grip: 'Shaken loose', jumped: 'Jumped clear', fell: 'Gone', missed: 'Missed the board', toppled: 'Toppled over' };
+const CAUSE: Record<CrashCause, string> = { head: 'Landed on your head', body: 'Took it in the ribs', grip: 'Shaken loose', jumped: 'Jumped clear', fell: 'Gone', missed: 'Missed the board', lost: 'Thrown out of the basket', toppled: 'Toppled over' };
 function say(title: string, text: string, seconds = Infinity) { note.querySelector('strong')!.textContent = title; note.querySelector('span')!.textContent = text; note.hidden = false; noteUntil = performance.now() + seconds * 1000; }
 
 // Browsers from the Steam Deck's app store are shut off from gamepads until told otherwise.

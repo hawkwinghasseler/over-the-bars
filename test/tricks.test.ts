@@ -3,7 +3,7 @@ import { Game } from '../src/sim/game';
 import type { Piece } from '../src/sim/level';
 import { type Controls, crewOf, REST } from '../src/sim/types';
 import { DEG } from '../src/sim/units';
-import { course, flat, hold, launch, pilot, PLANS, play, RIDERS, VEHICLES } from './helpers';
+import { course, flat, hold, launch, pilot, PLANS, play, RIDERS, seconds, VEHICLES } from './helpers';
 
 type Id = keyof typeof VEHICLES;
 const vehicles = Object.keys(VEHICLES) as Id[], BOARDS = ['skateboard', 'longboard'] as const;
@@ -77,4 +77,23 @@ describe('what sends you back', () => {
 it.each(Object.keys(VEHICLES).filter((v) => VEHICLES[v as keyof typeof VEHICLES].feet.kind !== 'deck') as (keyof typeof VEHICLES)[])('legs on pedals or pegs cannot catch on a ramp and throw the %s into the air, but land like the rest after a spill', (vehicle) => {
   const g = play(course(['flat', 60], ['finish']), '', vehicle), masks = () => g.riders.flatMap((r) => (['thigh_n', 'shin_n', 'thigh_f', 'shin_f'] as const).map((l) => r.body[l].getFixtureList()!.getFilterMaskBits()));
   expect(masks().every((m) => m === 0)).toBe(true); g.crash('jumped'); expect(masks().every((m) => m > 0)).toBe(true);
+});
+describe('the kids in the trolley hardly hold on', () => {
+  /** Off a kicker of this height at this speed, hands off: how often each came loose and got back, and how it ended. */
+  const fly = (high: number, speed: number) => {
+    const g = play(course(['flat', 14], ['kicker', 4, high], ['flat', 90]), '', 'trolley'), was = [false, false], loose = [0, 0], back = [0, 0]; launch(g, speed, 8);
+    for (let i = 0; i < seconds(6) && g.rider.riding; i++) { g.step(REST); g.riders.forEach((r, k) => { if (r.tossed && !was[k]) loose[k]++; if (!r.tossed && was[k] && r.riding) back[k]++; was[k] = r.tossed; }); }
+    return { g, loose, back };
+  };
+  it.each([[0.3, 7], [0.6, 7], [0.9, 7], [1.2, 7]])('a jump (%d m, %d m/s) shakes someone loose, who lands back in it and returns to their place', (high, speed) => {
+    const { g, loose, back } = fly(high, speed); expect(Math.max(...loose)).toBeGreaterThan(0); expect(back).toEqual(loose); expect(g.rider.riding).toBe(true);
+    const still = play(flat, '', 'trolley'); hold(still, 3, {}); // where they sit when nothing has happened
+    g.riders.forEach((r, k) => { const at = (h: typeof g, q: typeof r) => h.vehicle.chassis.getLocalPoint(q.body.torso.getPosition()), a = at(g, r), b = at(still, still.riders[k]); expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(0.05); });
+  });
+  it('a wilder one throws them right out', () => { expect(fly(1.5, 9).g.cause).toBe('lost'); });
+  it('one who lands outside is lost, and ends the ride', () => {
+    const g = play(flat, '', 'trolley'); hold(g, 1, {}); const r = g.riders[1]; for (const b of Object.values(r.body)) b.setLinearVelocity({ x: -8, y: 8 }); // pulled out by the scruff
+    hold(g, 3, {}); expect(g.cause).toBe('lost'); expect(g.riders.every((q) => !q.riding)).toBe(true);
+  });
+  it('they stay put on level ground', () => { const g = play(flat, '', 'trolley'); for (let i = 0; i < seconds(8); i++) { g.step(REST); expect(g.riders.some((r) => r.tossed)).toBe(false); } });
 });

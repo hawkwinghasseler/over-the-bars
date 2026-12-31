@@ -165,11 +165,11 @@
     "engine": { "torque": 0, "power": 0, "topSpeed": 6, "drag": 0.1, "thrust": { "force": 170, "at": [-400, 170], "aim": [70, -180], "turn": 130 } }, "brake": 9, "leanTorque": 260, "airLean": 1.5,
     "grip": [372, 356], "feet": { "kind": "deck", "at": [[250, 24], [285, 24]] },
     "posture": { "crouch": { "hip": [110, 95], "lean": 10 }, "tall": { "hip": [135, 200], "lean": 4 }, "neutral": { "hip": [110, 125], "lean": 2 }, "back": { "hip": [122, 124], "lean": 0 }, "forward": { "hip": [140, 140], "lean": 12 } },
-    "hold": { "hands": 1700, "seat": 5000 },
+    "hold": { "hands": 150, "seat": 5000 }, "loose": { "lift": 25, "side": 3000, "basket": [-400, 20, 420, 480] },
     "crew": [{
       "rider": "colander", "grip": [10, 392], "feet": { "kind": "deck", "at": [[-140, 24], [-90, 24]] },
       "posture": { "crouch": { "hip": [-235, 230], "lean": 14 }, "tall": { "hip": [-215, 390], "lean": 8 }, "neutral": { "hip": [-240, 330], "lean": 6 }, "back": { "hip": [-262, 314], "lean": 1 }, "forward": { "hip": [-190, 320], "lean": 18 } },
-      "hold": { "hands": 1700, "seat": 5000 }
+      "hold": { "hands": 150, "seat": 5000 }, "loose": { "lift": 25, "side": 3000, "basket": [-400, 20, 420, 480] }
     }]
   },
   "soapbox": {
